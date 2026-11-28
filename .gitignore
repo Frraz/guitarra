@@ -22,3 +22,12 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Testes
+coverage
+
+# Material de referência (PDF do curso): fica só na máquina local
+/*.pdf
+
+# Configurações locais do Claude Code
+.claude/settings.local.json
