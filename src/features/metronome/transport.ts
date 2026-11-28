@@ -7,7 +7,12 @@ import { create } from "zustand"
 
 import { useSettings, type Subdivision } from "@/stores/settings"
 
-import { metronome, timeSignatureInfo, type EngineConfig, type TickEvent } from "./engine"
+import {
+  metronome,
+  timeSignatureInfo,
+  type EngineConfig,
+  type TickEvent,
+} from "./engine"
 
 /** "progression" = player de progressões; "solo" = player de exercícios de solo */
 export type TransportOwner = "metronome" | "progression" | "solo"
@@ -15,6 +20,8 @@ export type TransportOwner = "metronome" | "progression" | "solo"
 /** Exercício aberto num player: define BPM salvo, meta, compasso e subdivisão. */
 export type ProgressionContext = {
   id: string
+  /** nome mostrado no "tocando agora" do menu */
+  title?: string
   defaultBpm: number
   subdivision: Subdivision
   /** tempos por compasso (4/4 = 4, 3/4 = 3, 6/8 = 2 tempos de três colcheias) */
@@ -62,7 +69,10 @@ export function metronomeConfig(s: Settings): Partial<EngineConfig> {
 /** Compassos com clique e sem clique no "o clique some". */
 export const GAP_BARS = 2
 
-export function progressionBpm(s: Settings, ctx: Pick<ProgressionContext, "id" | "defaultBpm">) {
+export function progressionBpm(
+  s: Settings,
+  ctx: Pick<ProgressionContext, "id" | "defaultBpm">
+) {
   return s.progressionBpms[ctx.id] ?? ctx.defaultBpm
 }
 
@@ -71,7 +81,10 @@ export function progressionBpm(s: Settings, ctx: Pick<ProgressionContext, "id" |
  * extra (os eventos servem só para tocar a levada no tempo certo).
  * Com "subir sozinho", o BPM sobe a cada tantas voltas até a meta.
  */
-export function progressionConfig(s: Settings, ctx: ProgressionContext | null): Partial<EngineConfig> {
+export function progressionConfig(
+  s: Settings,
+  ctx: ProgressionContext | null
+): Partial<EngineConfig> {
   const auto = s.autoSpeed
   const bpm = ctx ? progressionBpm(s, ctx) : 60
   const trainer =
@@ -99,14 +112,17 @@ export function progressionConfig(s: Settings, ctx: ProgressionContext | null): 
 }
 
 function configFor(owner: TransportOwner, s: Settings) {
-  return owner === "metronome" ? metronomeConfig(s) : progressionConfig(s, useTransport.getState().progression)
+  return owner === "metronome"
+    ? metronomeConfig(s)
+    : progressionConfig(s, useTransport.getState().progression)
 }
 
 /** O player avisa qual progressão está aberta (null ao sair). */
 export function setProgressionContext(ctx: ProgressionContext | null) {
   useTransport.setState({ progression: ctx })
   const { playing, owner } = useTransport.getState()
-  if (playing && owner === "progression") metronome.configure(configFor("progression", useSettings.getState()))
+  if (playing && owner === "progression")
+    metronome.configure(configFor("progression", useSettings.getState()))
 }
 
 metronome.onTick((tick) => useTransport.setState({ tick }))
@@ -120,7 +136,8 @@ metronome.onBpmChange((bpm) => {
   const { owner, progression } = useTransport.getState()
   if (owner === "metronome") useSettings.getState().setBpm(bpm)
   // "subir sozinho" nos players: o BPM novo fica salvo no exercício
-  else if (owner && progression) useSettings.getState().setProgressionBpm(progression.id, bpm)
+  else if (owner && progression)
+    useSettings.getState().setProgressionBpm(progression.id, bpm)
 })
 
 useSettings.subscribe((s) => {

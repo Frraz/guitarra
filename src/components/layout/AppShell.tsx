@@ -1,19 +1,78 @@
-import { GaugeIcon, GuitarIcon, HouseIcon, ListMusicIcon, MetronomeIcon, ZapIcon, type LucideIcon } from "lucide-react"
-import { NavLink, Outlet, ScrollRestoration } from "react-router"
+import {
+  GaugeIcon,
+  GuitarIcon,
+  HouseIcon,
+  ListMusicIcon,
+  MetronomeIcon,
+  SquareIcon,
+  ZapIcon,
+  type LucideIcon,
+} from "lucide-react"
+import { MotionConfig, motion } from "motion/react"
+import {
+  Link,
+  NavLink,
+  Outlet,
+  ScrollRestoration,
+  useLocation,
+  useMatch,
+} from "react-router"
+import { Toaster } from "sonner"
 
+import { useBeatPulse } from "@/components/practice/Transport"
+import { Button } from "@/components/ui/button"
+import { SLIDE } from "@/components/ui/segmented"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
-import { useTransport, type TransportOwner } from "@/features/metronome/transport"
+import {
+  stopTransport,
+  useTransport,
+  type TransportOwner,
+} from "@/features/metronome/transport"
+import { useSettings } from "@/stores/settings"
 
-type NavItem = { to: string; label: string; icon: LucideIcon; owner?: TransportOwner; end?: boolean }
+export { PageHeader } from "./Page"
+
+type NavItem = {
+  to: string
+  label: string
+  icon: LucideIcon
+  owner?: TransportOwner
+  end?: boolean
+  mobile?: boolean
+}
 
 const NAV: NavItem[] = [
-  { to: "/", label: "Início", icon: HouseIcon, end: true },
-  { to: "/progressoes", label: "Progressões", icon: ListMusicIcon, owner: "progression" },
-  { to: "/solo", label: "Solo", icon: ZapIcon, owner: "solo" },
-  { to: "/acordes", label: "Acordes", icon: GuitarIcon },
-  { to: "/metronomo", label: "Metrônomo", icon: MetronomeIcon, owner: "metronome" },
+  { to: "/", label: "Início", icon: HouseIcon, end: true, mobile: true },
+  {
+    to: "/progressoes",
+    label: "Progressões",
+    icon: ListMusicIcon,
+    owner: "progression",
+    mobile: true,
+  },
+  { to: "/solo", label: "Solo", icon: ZapIcon, owner: "solo", mobile: true },
+  { to: "/acordes", label: "Acordes", icon: GuitarIcon, mobile: true },
+  {
+    to: "/metronomo",
+    label: "Metrônomo",
+    icon: MetronomeIcon,
+    owner: "metronome",
+    mobile: true,
+  },
   { to: "/afinador", label: "Afinador", icon: GaugeIcon },
 ]
+
+const OWNER_LABEL: Record<TransportOwner, string> = {
+  metronome: "Metrônomo",
+  progression: "Progressão",
+  solo: "Solo",
+}
 
 /** Palheta de guitarra — a marca do app. */
 function PickMark({ className }: { className?: string }) {
@@ -34,108 +93,222 @@ function PickMark({ className }: { className?: string }) {
   )
 }
 
-/** Luz-piloto: acesa quando aquela seção está tocando o metrônomo. */
-function PilotLight({ on }: { on: boolean }) {
+/** Luz-piloto: acende no tempo quando aquela seção está tocando. */
+function PilotLight({
+  owner,
+  on,
+  className,
+}: {
+  owner: TransportOwner | undefined
+  on: boolean
+  className?: string
+}) {
+  const pulse = useBeatPulse(owner ?? "any")
   return (
     <span
       aria-hidden
       className={cn(
-        "ml-auto size-2 rounded-full transition-all",
-        on ? "bg-primary shadow-[0_0_10px_2px_var(--primary)]" : "bg-transparent"
+        "relative size-2 rounded-full",
+        on ? "bg-primary/45" : "bg-transparent",
+        className
       )}
-    />
+    >
+      {on && (
+        <span
+          ref={pulse}
+          className="absolute inset-0 rounded-full bg-primary opacity-60 shadow-[0_0_10px_3px_var(--glow)]"
+        />
+      )}
+    </span>
+  )
+}
+
+/** Rodapé do menu: o que está tocando agora, ou a dica do dia a dia. */
+function NowPlaying() {
+  const { playing, owner, progression } = useTransport()
+  const bpm = useSettings((s) =>
+    owner === "metronome"
+      ? s.bpm
+      : progression
+        ? (s.progressionBpms[progression.id] ?? progression.defaultBpm)
+        : 0
+  )
+  if (!playing || !owner)
+    return (
+      <p className="hidden px-2 text-xs leading-relaxed text-muted-foreground/80 lg:block">
+        Afine antes de praticar. Comece devagar e só acelere quando as trocas
+        saírem limpas.
+      </p>
+    )
+  return (
+    <div className="flex flex-col items-center gap-2 rounded-xl border border-border/70 bg-surface-1 p-2 lg:flex-row lg:gap-3 lg:p-3">
+      <PilotLight owner={owner} on className="shrink-0" />
+      <div className="hidden min-w-0 flex-1 lg:block">
+        <p className="truncate text-sm font-semibold">
+          {owner === "metronome"
+            ? OWNER_LABEL[owner]
+            : (progression?.title ?? OWNER_LABEL[owner])}
+        </p>
+        <p className="text-xs text-muted-foreground tabular-nums">
+          Tocando a {bpm} BPM
+        </p>
+      </div>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        onClick={() => stopTransport()}
+        aria-label="Parar"
+      >
+        <SquareIcon className="fill-current" />
+      </Button>
+    </div>
+  )
+}
+
+function SideNav() {
+  const { playing, owner } = useTransport()
+  return (
+    <aside className="sticky top-0 hidden h-svh w-[4.75rem] shrink-0 flex-col border-r border-border/70 bg-rail px-3 py-6 md:flex lg:w-64 lg:px-4">
+      <NavLink
+        to="/"
+        aria-label="Guitarra, início"
+        className="flex items-center justify-center gap-2.5 rounded-lg px-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 lg:justify-start lg:px-2"
+      >
+        <PickMark className="h-8 w-7 shrink-0" />
+        <span className="hidden font-display text-3xl font-extrabold tracking-tight lg:inline">
+          Guitarra
+        </span>
+      </NavLink>
+      <p className="mt-1 hidden px-2 text-sm text-muted-foreground lg:block">
+        Seu estúdio de prática
+      </p>
+
+      <div aria-hidden className="rule-brass mt-8 h-px" />
+
+      <nav aria-label="Seções" className="mt-6 flex flex-col gap-1">
+        {NAV.map((item) => (
+          <SideNavItem
+            key={item.to}
+            item={item}
+            lit={playing && owner === item.owner && item.owner !== undefined}
+          />
+        ))}
+      </nav>
+
+      <div className="mt-auto">
+        <NowPlaying />
+      </div>
+    </aside>
+  )
+}
+
+function SideNavItem({ item, lit }: { item: NavItem; lit: boolean }) {
+  const { to, label, icon: Icon, owner, end } = item
+  const isActive = useMatch({ path: to, end: end ?? false }) !== null
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Link
+          to={to}
+          aria-label={label}
+          aria-current={isActive ? "page" : undefined}
+          className={cn(
+            "relative flex h-11 items-center justify-center gap-3 rounded-lg text-[0.95rem] font-medium text-muted-foreground transition-colors duration-150 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 lg:justify-start lg:px-3",
+            isActive && "text-foreground"
+          )}
+        >
+          {isActive && (
+            <motion.span
+              layoutId="nav-pill"
+              transition={SLIDE}
+              aria-hidden
+              className="absolute inset-0 rounded-lg bg-surface-3 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--brass)_22%,transparent)]"
+            />
+          )}
+          <Icon
+            className={cn(
+              "relative size-5 shrink-0",
+              isActive && "text-primary"
+            )}
+            aria-hidden
+          />
+          <span aria-hidden className="relative hidden lg:inline">
+            {label}
+          </span>
+          <span className="absolute top-2 right-2 flex lg:static lg:ml-auto">
+            <PilotLight owner={owner} on={lit} />
+          </span>
+        </Link>
+      </TooltipTrigger>
+      <TooltipContent side="right" className="lg:hidden">
+        {label}
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
+function BottomNav() {
+  return (
+    <nav
+      aria-label="Seções"
+      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border/70 bg-rail/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+    >
+      {NAV.filter((n) => n.mobile).map(({ to, label, icon: Icon, end }) => (
+        <NavLink
+          key={to}
+          to={to}
+          end={end}
+          className={({ isActive }) =>
+            cn(
+              "flex h-[4.25rem] flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground outline-none focus-visible:bg-muted focus-visible:text-foreground",
+              isActive && "text-primary"
+            )
+          }
+        >
+          <Icon className="size-5" aria-hidden />
+          {label}
+        </NavLink>
+      ))}
+    </nav>
   )
 }
 
 export function AppShell() {
-  const { playing, owner } = useTransport()
-
+  const { pathname } = useLocation()
   return (
-    <>
-      <div className="flex min-h-svh">
-        {/* trilho lateral (desktop) */}
-        <aside className="sticky top-0 hidden h-svh w-60 shrink-0 flex-col border-r border-border/70 bg-rail px-4 py-6 md:flex">
-          <NavLink to="/" className="flex items-center gap-2.5 rounded-lg px-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-            <PickMark className="h-8 w-7" />
-            <span className="font-display text-3xl font-extrabold tracking-tight">Guitarra</span>
-          </NavLink>
-          <p className="mt-1 px-2 text-sm text-muted-foreground">Seu estúdio de prática</p>
-
-          <nav aria-label="Seções" className="mt-10 flex flex-col gap-1">
-            {NAV.map(({ to, label, icon: Icon, owner: itemOwner, end }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={end}
-                className={({ isActive }) =>
-                  cn(
-                    "relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-[0.95rem] font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground",
-                    isActive &&
-                      "bg-muted text-foreground before:absolute before:inset-y-2 before:-left-4 before:w-1 before:rounded-r before:bg-primary"
-                  )
-                }
-              >
-                <Icon className="size-5" aria-hidden />
-                {label}
-                <PilotLight on={playing && owner === itemOwner} />
-              </NavLink>
-            ))}
-          </nav>
-
-          <p className="mt-auto px-2 text-xs leading-relaxed text-muted-foreground/80">
-            Afine antes de praticar. Comece devagar no metrônomo e só acelere quando as trocas saírem limpas.
-          </p>
-        </aside>
-
-        <main className="wood-grain min-w-0 flex-1 pb-24 md:pb-0">
-          <Outlet />
-        </main>
-
-        {/* barra inferior (telas pequenas) */}
-        <nav
-          aria-label="Seções"
-          className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-border/70 bg-rail/95 backdrop-blur md:hidden"
-        >
-          {NAV.map(({ to, label, icon: Icon, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              className={({ isActive }) =>
-                cn(
-                  "flex flex-col items-center gap-1 py-2.5 text-xs font-medium text-muted-foreground",
-                  isActive && "text-primary"
-                )
-              }
+    <MotionConfig reducedMotion="user">
+      <TooltipProvider delayDuration={350}>
+        <div className="flex min-h-svh">
+          <SideNav />
+          <main className="wood-grain min-w-0 flex-1 pb-24 md:pb-0">
+            {/* troca de tela: entra rápido, sem coreografia */}
+            <motion.div
+              key={pathname}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
             >
-              <Icon className="size-5" aria-hidden />
-              {label}
-            </NavLink>
-          ))}
-        </nav>
-      </div>
-      <ScrollRestoration />
-    </>
-  )
-}
-
-/** Cabeçalho padrão das páginas. */
-export function PageHeader({
-  title,
-  description,
-  actions,
-}: {
-  title: string
-  description?: React.ReactNode
-  actions?: React.ReactNode
-}) {
-  return (
-    <header className="flex flex-wrap items-end justify-between gap-4">
-      <div className="min-w-0">
-        <h1 className="font-display text-5xl font-extrabold tracking-tight md:text-6xl">{title}</h1>
-        {description && <p className="mt-2 max-w-[62ch] text-muted-foreground">{description}</p>}
-      </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-    </header>
+              <Outlet />
+            </motion.div>
+          </main>
+          <BottomNav />
+        </div>
+        <Toaster
+          theme="dark"
+          position="bottom-right"
+          mobileOffset={{ bottom: "5.5rem" }}
+          toastOptions={{
+            classNames: {
+              toast:
+                "!bg-popover !text-popover-foreground !border-border !shadow-lift !font-sans",
+              actionButton:
+                "!bg-primary !text-primary-foreground !font-semibold",
+              description: "!text-muted-foreground",
+            },
+          }}
+        />
+        <ScrollRestoration />
+      </TooltipProvider>
+    </MotionConfig>
   )
 }

@@ -1,30 +1,81 @@
 import { createBrowserRouter, Navigate } from "react-router"
 
 import { AppShell } from "@/components/layout/AppShell"
-import { ChordsPage } from "@/features/chords/ChordsPage"
 import { HomePage } from "@/features/home/HomePage"
-import { MetronomePage } from "@/features/metronome/MetronomePage"
-import { ProgressionEditor } from "@/features/progressions/ProgressionEditor"
-import { ProgressionPlayer } from "@/features/progressions/ProgressionPlayer"
-import { ProgressionsPage } from "@/features/progressions/ProgressionsPage"
-import { LeadPlayerPage } from "@/features/solo/LeadPlayer"
-import { SoloPage } from "@/features/solo/SoloPage"
-import { TunerPage } from "@/features/tuner/TunerPage"
 
+/**
+ * Cada tela vira um pedaço separado do bundle e só carrega quando é aberta.
+ * O Início vem junto, porque é a primeira tela.
+ */
 export const router = createBrowserRouter([
   {
     element: <AppShell />,
+    // abrir direto numa tela carregada sob demanda: fundo da madeira até o código chegar
+    hydrateFallbackElement: (
+      <div className="wood-grain min-h-svh bg-background" />
+    ),
     children: [
       { index: true, element: <HomePage /> },
-      { path: "afinador", element: <TunerPage /> },
-      { path: "metronomo", element: <MetronomePage /> },
-      { path: "progressoes", element: <ProgressionsPage /> },
-      { path: "progressoes/nova", element: <ProgressionEditor /> },
-      { path: "progressoes/:id", element: <ProgressionPlayer /> },
-      { path: "progressoes/:id/editar", element: <ProgressionEditor /> },
-      { path: "solo", element: <SoloPage /> },
-      { path: "solo/:id", element: <LeadPlayerPage /> },
-      { path: "acordes", element: <ChordsPage /> },
+      {
+        path: "afinador",
+        lazy: async () => ({
+          Component: (await import("@/features/tuner/TunerPage")).TunerPage,
+        }),
+      },
+      {
+        path: "metronomo",
+        lazy: async () => ({
+          Component: (await import("@/features/metronome/MetronomePage"))
+            .MetronomePage,
+        }),
+      },
+      {
+        path: "progressoes",
+        lazy: async () => ({
+          Component: (await import("@/features/progressions/ProgressionsPage"))
+            .ProgressionsPage,
+        }),
+      },
+      {
+        path: "progressoes/nova",
+        lazy: async () => ({
+          Component: (await import("@/features/progressions/ProgressionEditor"))
+            .ProgressionEditor,
+        }),
+      },
+      {
+        path: "progressoes/:id",
+        lazy: async () => ({
+          Component: (await import("@/features/progressions/ProgressionPlayer"))
+            .ProgressionPlayer,
+        }),
+      },
+      {
+        path: "progressoes/:id/editar",
+        lazy: async () => ({
+          Component: (await import("@/features/progressions/ProgressionEditor"))
+            .ProgressionEditor,
+        }),
+      },
+      {
+        path: "solo",
+        lazy: async () => ({
+          Component: (await import("@/features/solo/SoloPage")).SoloPage,
+        }),
+      },
+      {
+        path: "solo/:id",
+        lazy: async () => ({
+          Component: (await import("@/features/solo/LeadPlayer"))
+            .LeadPlayerPage,
+        }),
+      },
+      {
+        path: "acordes",
+        lazy: async () => ({
+          Component: (await import("@/features/chords/ChordsPage")).ChordsPage,
+        }),
+      },
       { path: "*", element: <Navigate to="/" replace /> },
     ],
   },
