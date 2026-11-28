@@ -34,7 +34,7 @@ export function GuitarTuningSelect({ id = "guitar-tuning" }: { id?: string }) {
     <div className="flex flex-col gap-2">
       <Label htmlFor={id}>Afinação da guitarra</Label>
       <Select value={value} onValueChange={(v) => set({ practiceTuning: v })}>
-        <SelectTrigger id={id} className="h-10! min-w-64 text-base">
+        <SelectTrigger id={id} className="h-10! w-full min-w-56 text-base">
           <SelectValue />
         </SelectTrigger>
         <SelectContent position="popper" className="max-h-96">
@@ -45,10 +45,14 @@ export function GuitarTuningSelect({ id = "guitar-tuning" }: { id?: string }) {
             <SelectGroup key={family}>
               <SelectSeparator />
               <SelectLabel>{label}</SelectLabel>
-              {PRACTICE_TUNINGS.filter((t) => t.practice!.family === family).map((t) => (
+              {PRACTICE_TUNINGS.filter(
+                (t) => t.practice!.family === family
+              ).map((t) => (
                 <SelectItem key={t.id} value={t.id}>
                   <span className="font-medium">{t.name}</span>
-                  <span className="text-muted-foreground">{tuningNotes(t.id)}</span>
+                  <span className="text-muted-foreground">
+                    {tuningNotes(t.id)}
+                  </span>
                 </SelectItem>
               ))}
             </SelectGroup>

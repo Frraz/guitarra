@@ -1,5 +1,11 @@
 import { useState } from "react"
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router"
+import {
+  Link,
+  Navigate,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router"
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -11,15 +17,27 @@ import {
   TriangleAlertIcon,
 } from "lucide-react"
 
-import { PageHeader } from "@/components/layout/AppShell"
+import {
+  Page,
+  PageHeader,
+  Panel,
+  SectionHeader,
+} from "@/components/layout/Page"
 import { ChordCard } from "@/components/chord/ChordCard"
 import { Stepper } from "@/components/Stepper"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Segmented } from "@/components/ui/segmented"
 import { cn } from "@/lib/utils"
 import { findChord, isPlayableIn } from "@/features/chords/catalog"
 import type { ChordTuning } from "@/features/chords/chords"
@@ -61,18 +79,26 @@ type Draft = {
 }
 
 /** levada sugerida ao trocar de compasso */
-const DEFAULT_PATTERN: Record<Meter, PatternId> = { "4/4": "seminimas", "3/4": "valsa", "6/8": "balada-68" }
+const DEFAULT_PATTERN: Record<Meter, PatternId> = {
+  "4/4": "seminimas",
+  "3/4": "valsa",
+  "6/8": "balada-68",
+}
 
 /** /progressoes/nova (opcionalmente ?base=<id> para copiar) e /progressoes/:id/editar */
 export function ProgressionEditor() {
   const { id } = useParams()
   const [params] = useSearchParams()
   const editing = useProgression(id)
-  const base = useProgression(id ? undefined : (params.get("base") ?? undefined))
+  const base = useProgression(
+    id ? undefined : (params.get("base") ?? undefined)
+  )
   const [newId] = useState(newProgressionId)
 
-  if (editing.loading || base.loading) return <p className="p-10 text-muted-foreground">Carregando…</p>
-  if (id && editing.progression?.collection !== "minhas") return <Navigate to="/progressoes?aba=minhas" replace />
+  if (editing.loading || base.loading)
+    return <p className="p-10 text-muted-foreground">Carregando…</p>
+  if (id && editing.progression?.collection !== "minhas")
+    return <Navigate to="/progressoes?aba=minhas" replace />
 
   let initial: Draft
   if (editing.progression) {
@@ -112,18 +138,28 @@ export function ProgressionEditor() {
     }
   }
 
-  return <EditorForm key={initial.id} initial={initial} isNew={!editing.progression} />
+  return (
+    <EditorForm
+      key={initial.id}
+      initial={initial}
+      isNew={!editing.progression}
+    />
+  )
 }
 
 function EditorForm({ initial, isNew }: { initial: Draft; isNew: boolean }) {
   const navigate = useNavigate()
   const [draft, setDraft] = useState<Draft>(initial)
-  const [picking, setPicking] = useState<{ measure: number; slot: number } | null>(null)
+  const [picking, setPicking] = useState<{
+    measure: number
+    slot: number
+  } | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [tried, setTried] = useState(false)
 
-  const update = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }))
+  const update = (patch: Partial<Draft>) =>
+    setDraft((d) => ({ ...d, ...patch }))
   const setMeasures = (fn: (m: (string | null)[][]) => (string | null)[][]) =>
     setDraft((d) => ({ ...d, measures: fn(d.measures.map((m) => [...m])) }))
 
@@ -135,18 +171,28 @@ function EditorForm({ initial, isNew }: { initial: Draft; isNew: boolean }) {
 
   const problems: string[] = []
   if (!draft.title.trim()) problems.push("Dê um nome para a progressão.")
-  if (draft.measures.some((m) => m.some((c) => c === null))) problems.push("Escolha um acorde para cada espaço dos compassos.")
+  if (draft.measures.some((m) => m.some((c) => c === null)))
+    problems.push("Escolha um acorde para cada espaço dos compassos.")
   if (draft.measures.some((m) => m.some(invalidChord))) {
-    problems.push(`Há acordes que não funcionam em ${TUNING_LABEL[draft.tuning]} (marcados em vermelho). Troque-os.`)
+    problems.push(
+      `Há acordes que não funcionam em ${TUNING_LABEL[draft.tuning]} (marcados em vermelho). Troque-os.`
+    )
   }
 
   const pattern = getPattern(draft.patternId)
   const beats = METERS[draft.meter].beatsPerBar
-  const previewSteps = measureSteps(pattern, buildTimeline([["x"]], beats).events, beats)
+  const previewSteps = measureSteps(
+    pattern,
+    buildTimeline([["x"]], beats).events,
+    beats
+  )
   const setMeter = (meter: Meter) =>
     update({
       meter,
-      patternId: getPattern(draft.patternId).meter === undefined ? draft.patternId : DEFAULT_PATTERN[meter],
+      patternId:
+        getPattern(draft.patternId).meter === undefined
+          ? draft.patternId
+          : DEFAULT_PATTERN[meter],
     })
 
   const save = async () => {
@@ -175,14 +221,15 @@ function EditorForm({ initial, isNew }: { initial: Draft; isNew: boolean }) {
   }
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-8 md:px-10 md:py-12">
+    <Page>
       <div className="flex flex-col gap-4">
-        <Button variant="ghost" asChild className="w-fit text-muted-foreground">
-          <Link to={isNew ? "/progressoes?aba=minhas" : `/progressoes/${draft.id}`}>
-            <ArrowLeftIcon data-icon="inline-start" />
-            {isNew ? "Minhas progressões" : "Voltar sem salvar"}
-          </Link>
-        </Button>
+        <Link
+          to={isNew ? "/progressoes?aba=minhas" : `/progressoes/${draft.id}`}
+          className="flex w-fit items-center gap-1.5 rounded-md text-sm font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <ArrowLeftIcon className="size-4" aria-hidden />
+          {isNew ? "Minhas progressões" : "Voltar sem salvar"}
+        </Link>
         <PageHeader
           title={isNew ? "Nova progressão" : "Editar progressão"}
           description="Escolha a afinação, a levada e os acordes de cada compasso. Com dois acordes no mesmo compasso, cada um dura dois tempos."
@@ -190,8 +237,12 @@ function EditorForm({ initial, isNew }: { initial: Draft; isNew: boolean }) {
       </div>
 
       {/* dados gerais */}
-      <section aria-label="Dados da progressão" className="grid gap-6 rounded-3xl border border-border bg-card/60 p-5 md:grid-cols-2 md:p-7">
-        <div className="flex flex-col gap-2 md:col-span-2">
+      <Panel
+        pad="lg"
+        aria-label="Dados da progressão"
+        className="grid gap-x-10 gap-y-7 md:grid-cols-2 2xl:grid-cols-3"
+      >
+        <div className="flex flex-col gap-2 md:col-span-2 2xl:col-span-3">
           <Label htmlFor="title">Nome</Label>
           <Input
             id="title"
@@ -206,18 +257,18 @@ function EditorForm({ initial, isNew }: { initial: Draft; isNew: boolean }) {
 
         <div className="flex flex-col gap-2">
           <Label id="tuning-label">Afinação base</Label>
-          <ToggleGroup
-            type="single"
-            variant="outline"
+          <Segmented
             aria-labelledby="tuning-label"
             value={draft.tuning}
-            onValueChange={(v) => v && update({ tuning: v as ChordTuning })}
-          >
-            <ToggleGroupItem value="padrao" className="h-10 px-4">Padrão (E A D G B E)</ToggleGroupItem>
-            <ToggleGroupItem value="drop-d" className="h-10 px-4">Drop D (D A D G B E)</ToggleGroupItem>
-          </ToggleGroup>
+            onValueChange={(v) => update({ tuning: v as ChordTuning })}
+            options={[
+              { value: "padrao", label: "Padrão (E A D G B E)" },
+              { value: "drop-d", label: "Drop D (D A D G B E)" },
+            ]}
+          />
           <p className="text-xs text-muted-foreground">
-            Na hora de praticar você escolhe a afinação da guitarra (meio tom abaixo, Drop C…) e o app adapta os acordes.
+            Na hora de praticar você escolhe a afinação da guitarra (meio tom
+            abaixo, Drop C…) e o app adapta os acordes.
           </p>
         </div>
 
@@ -241,42 +292,48 @@ function EditorForm({ initial, isNew }: { initial: Draft; isNew: boolean }) {
 
         <div className="flex flex-col gap-2">
           <Label id="meter-label">Compasso</Label>
-          <ToggleGroup
-            type="single"
-            variant="outline"
+          <Segmented
             aria-labelledby="meter-label"
             value={draft.meter}
-            onValueChange={(v) => v && setMeter(v as Meter)}
-          >
-            {METER_ORDER.map((m) => (
-              <ToggleGroupItem key={m} value={m} className="h-10 px-4 tabular-nums" title={METERS[m].hint}>
-                {m}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-          <p className="text-sm text-muted-foreground">{METERS[draft.meter].hint}</p>
+            onValueChange={(v) => setMeter(v as Meter)}
+            itemClassName="min-w-14 font-display text-lg font-bold"
+            options={METER_ORDER.map((m) => ({
+              value: m,
+              label: m,
+              title: METERS[m].hint,
+            }))}
+          />
+          <p className="text-sm text-muted-foreground">
+            {METERS[draft.meter].hint}
+          </p>
         </div>
 
         <div className="flex flex-col gap-2">
           <Label id="tone-label">Som da guitarra</Label>
-          <ToggleGroup
-            type="single"
-            variant="outline"
+          <Segmented
             aria-labelledby="tone-label"
             value={draft.tone ?? "auto"}
-            onValueChange={(v) => v && update({ tone: v === "auto" ? undefined : (v as Tone) })}
-          >
-            <ToggleGroupItem value="auto" className="h-10 px-3">Automático</ToggleGroupItem>
-            <ToggleGroupItem value="limpo" className="h-10 px-3">Limpo</ToggleGroupItem>
-            <ToggleGroupItem value="drive" className="h-10 px-3">Com drive</ToggleGroupItem>
-          </ToggleGroup>
-          <p className="text-sm text-muted-foreground">Automático: power chords com distorção, o resto limpo.</p>
+            onValueChange={(v) =>
+              update({ tone: v === "auto" ? undefined : (v as Tone) })
+            }
+            options={[
+              { value: "auto", label: "Automático" },
+              { value: "limpo", label: "Limpo" },
+              { value: "drive", label: "Com drive" },
+            ]}
+          />
+          <p className="text-sm text-muted-foreground">
+            Automático: power chords com distorção, o resto limpo.
+          </p>
         </div>
 
-        <div className="flex flex-col gap-3 md:col-span-2">
+        <div className="flex flex-col gap-3 md:col-span-2 2xl:col-span-3">
           <Label htmlFor="pattern">Levada</Label>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-            <Select value={draft.patternId} onValueChange={(v) => update({ patternId: v as PatternId })}>
+            <Select
+              value={draft.patternId}
+              onValueChange={(v) => update({ patternId: v as PatternId })}
+            >
               <SelectTrigger id="pattern" className="h-10! min-w-60 text-base">
                 <SelectValue />
               </SelectTrigger>
@@ -290,37 +347,52 @@ function EditorForm({ initial, isNew }: { initial: Draft; isNew: boolean }) {
                 </SelectGroup>
               </SelectContent>
             </Select>
-            <p className="text-sm text-muted-foreground">{pattern.description}</p>
+            <p className="text-sm text-muted-foreground">
+              {pattern.description}
+            </p>
           </div>
-          <div className="max-w-xl">
-            <PatternRow steps={previewSteps} subdivision={pattern.subdivision} meter={draft.meter} />
+          <div className="max-w-2xl">
+            <PatternRow
+              steps={previewSteps}
+              subdivision={pattern.subdivision}
+              meter={draft.meter}
+            />
           </div>
         </div>
-      </section>
+      </Panel>
 
       {/* compassos */}
       <section aria-labelledby="measures-title" className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="measures-title" className="font-display text-3xl font-bold">
-            Compassos
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            {draft.measures.length} {draft.measures.length === 1 ? "compasso" : "compassos"} de 4 tempos
-          </p>
-        </div>
+        <SectionHeader
+          id="measures-title"
+          title="Compassos"
+          actions={
+            <p className="text-sm text-muted-foreground tabular-nums">
+              {draft.measures.length}{" "}
+              {draft.measures.length === 1 ? "compasso" : "compassos"} de{" "}
+              {METERS[draft.meter].label}
+            </p>
+          }
+        />
 
-        <ol className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <ol className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-4">
           {draft.measures.map((measure, m) => (
-            <li key={m} className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4">
+            <li
+              key={m}
+              className="flex flex-col gap-3 rounded-2xl border border-border/70 bg-surface-2/80 p-4 shadow-panel"
+            >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-display text-xl font-bold">Compasso {m + 1}</span>
+                <span className="font-display text-xl font-bold">
+                  Compasso {m + 1}
+                </span>
                 <Button
                   variant="ghost"
                   size="sm"
                   aria-pressed={measure.length === 2}
                   onClick={() =>
                     setMeasures((all) => {
-                      all[m] = measure.length === 2 ? [measure[0]] : [measure[0], null]
+                      all[m] =
+                        measure.length === 2 ? [measure[0]] : [measure[0], null]
                       return all
                     })
                   }
@@ -336,7 +408,9 @@ function EditorForm({ initial, isNew }: { initial: Draft; isNew: boolean }) {
                     key={slot}
                     chordId={chordId}
                     wide={measure.length === 1}
-                    invalid={invalidChord(chordId) || (tried && chordId === null)}
+                    invalid={
+                      invalidChord(chordId) || (tried && chordId === null)
+                    }
                     label={`Compasso ${m + 1}${measure.length === 2 ? `, ${slot + 1}º acorde` : ""}`}
                     onClick={() => setPicking({ measure: m, slot })}
                   />
@@ -367,7 +441,13 @@ function EditorForm({ initial, isNew }: { initial: Draft; isNew: boolean }) {
                   size="icon"
                   aria-label={`Duplicar compasso ${m + 1}`}
                   disabled={draft.measures.length >= LIMITS.measures}
-                  onClick={() => setMeasures((all) => [...all.slice(0, m + 1), [...measure], ...all.slice(m + 1)])}
+                  onClick={() =>
+                    setMeasures((all) => [
+                      ...all.slice(0, m + 1),
+                      [...measure],
+                      ...all.slice(m + 1),
+                    ])
+                  }
                 >
                   <CopyPlusIcon />
                 </Button>
@@ -376,7 +456,9 @@ function EditorForm({ initial, isNew }: { initial: Draft; isNew: boolean }) {
                   size="icon"
                   aria-label={`Remover compasso ${m + 1}`}
                   disabled={draft.measures.length === 1}
-                  onClick={() => setMeasures((all) => all.filter((_, i) => i !== m))}
+                  onClick={() =>
+                    setMeasures((all) => all.filter((_, i) => i !== m))
+                  }
                 >
                   <Trash2Icon />
                 </Button>
@@ -418,14 +500,35 @@ function EditorForm({ initial, isNew }: { initial: Draft; isNew: boolean }) {
         </Alert>
       )}
 
-      <div className="flex flex-wrap gap-3">
-        <Button size="lg" className="h-12 px-6 text-base" disabled={saving} onClick={() => void save()}>
-          <SaveIcon data-icon="inline-start" />
-          {saving ? "Salvando…" : "Salvar progressão"}
-        </Button>
-        <Button size="lg" variant="outline" className="h-12 px-6 text-base" asChild>
-          <Link to={isNew ? "/progressoes?aba=minhas" : `/progressoes/${draft.id}`}>Cancelar</Link>
-        </Button>
+      <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 md:bottom-4">
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-rail/92 p-3 shadow-lift backdrop-blur-md">
+          <Button
+            size="lg"
+            className="h-12 rounded-full px-6 text-base"
+            disabled={saving}
+            onClick={() => void save()}
+          >
+            <SaveIcon data-icon="inline-start" />
+            {saving ? "Salvando…" : "Salvar progressão"}
+          </Button>
+          <Button
+            size="lg"
+            variant="ghost"
+            className="h-12 px-5 text-base"
+            asChild
+          >
+            <Link
+              to={
+                isNew ? "/progressoes?aba=minhas" : `/progressoes/${draft.id}`
+              }
+            >
+              Cancelar
+            </Link>
+          </Button>
+          <p className="ml-auto hidden text-sm text-muted-foreground sm:block">
+            Salva em dados/minhas-progressoes.json
+          </p>
+        </div>
       </div>
 
       {picking && (
@@ -445,7 +548,7 @@ function EditorForm({ initial, isNew }: { initial: Draft; isNew: boolean }) {
           }}
         />
       )}
-    </div>
+    </Page>
   )
 }
 
@@ -467,16 +570,26 @@ function ChordSlot({
     <button
       type="button"
       onClick={onClick}
-      aria-label={chord ? `${label}: ${chord.symbol}. Trocar acorde` : `${label}: escolher acorde`}
+      aria-label={
+        chord
+          ? `${label}: ${chord.symbol}. Trocar acorde`
+          : `${label}: escolher acorde`
+      }
       className={cn(
-        "flex min-h-40 flex-col items-center justify-center gap-1 rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+        "flex min-h-40 flex-col items-center justify-center gap-1 rounded-xl transition-[border-color,color,transform] duration-150 ease-out outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.98]",
         wide && "col-span-2",
-        !chord && "border-2 border-dashed border-border text-muted-foreground hover:border-primary/60 hover:text-foreground",
+        !chord &&
+          "border-2 border-dashed border-border text-muted-foreground hover:border-primary/60 hover:text-foreground",
         invalid && "ring-2 ring-destructive"
       )}
     >
       {chord ? (
-        <ChordCard chord={chord} size="sm" showName={false} className={cn("w-full", wide && "max-w-32")} />
+        <ChordCard
+          chord={chord}
+          size="sm"
+          showName={false}
+          className={cn("w-full", wide && "max-w-32")}
+        />
       ) : (
         <>
           <PlusIcon className="size-5" aria-hidden />

@@ -1,4 +1,4 @@
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { Segmented } from "@/components/ui/segmented"
 import { portugueseName, prettyName } from "@/lib/music/notes"
 import { NOTE_SPELLING } from "@/features/chords/shapes"
 
@@ -15,33 +15,24 @@ export function NotePicker({
   label?: string
 }) {
   return (
-    <ToggleGroup
-      type="single"
-      variant="outline"
+    <Segmented
       aria-label={label}
       value={value === null ? "todas" : String(value)}
-      onValueChange={(v) => {
-        if (!v) return
-        onChange(v === "todas" ? null : Number(v))
-      }}
-      className="flex-wrap"
-    >
-      {allowAll && (
-        <ToggleGroupItem value="todas" className="h-10 px-3">
-          Todas
-        </ToggleGroupItem>
-      )}
-      {NOTE_SPELLING.map((n, pc) => (
-        <ToggleGroupItem
-          key={n}
-          value={String(pc)}
-          className="h-10 min-w-11 font-display text-lg font-bold"
-          title={portugueseName(n)}
-          aria-label={portugueseName(n)}
-        >
-          {prettyName(n)}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
+      onValueChange={(v) => onChange(v === "todas" ? null : Number(v))}
+      itemClassName="min-w-10"
+      options={[
+        ...(allowAll ? [{ value: "todas", label: "Todas" }] : []),
+        ...NOTE_SPELLING.map((n, pc) => ({
+          value: String(pc),
+          label: (
+            <span className="font-display text-lg font-bold">
+              {prettyName(n)}
+            </span>
+          ),
+          title: portugueseName(n),
+          ariaLabel: portugueseName(n),
+        })),
+      ]}
+    />
   )
 }

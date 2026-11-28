@@ -2,7 +2,13 @@ import { cn } from "@/lib/utils"
 
 import { pickDirections, type LeadStep, type Technique } from "./model"
 
-const TECH_LABEL: Record<Technique, string> = { h: "h", p: "p", "/": "/", b: "b", "~": "~" }
+const TECH_LABEL: Record<Technique, string> = {
+  h: "h",
+  p: "p",
+  "/": "/",
+  b: "b",
+  "~": "~",
+}
 
 /**
  * Tablatura: 6 linhas (1ª corda em cima), um compasso de 4 tempos por bloco.
@@ -26,7 +32,10 @@ export function TabView({
   const perBar = 4 * subdivision
   const totalBars = Math.max(1, Math.ceil(steps.length / perBar))
   const currentBar = activeIndex >= 0 ? Math.floor(activeIndex / perBar) : 0
-  const shown = Array.from({ length: Math.min(bars, totalBars) }, (_, i) => (currentBar + i) % totalBars)
+  const shown = Array.from(
+    { length: Math.min(bars, totalBars) },
+    (_, i) => (currentBar + i) % totalBars
+  )
   const picks = pickDirections(steps)
 
   return (
@@ -48,38 +57,57 @@ export function TabView({
           </span>
           <div className="relative">
             {/* linhas das cordas */}
-            <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 flex flex-col">
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-x-0 top-0 flex flex-col"
+            >
               {Array.from({ length: 6 }, (_, s) => (
-                <div key={s} className={cn("flex items-center", compact ? "h-5" : "h-6")}>
+                <div
+                  key={s}
+                  className={cn("flex items-center", compact ? "h-5" : "h-6")}
+                >
                   <div className="h-px w-full bg-muted-foreground/40" />
                 </div>
               ))}
             </div>
             <div className="relative flex">
               {Array.from({ length: 4 }, (_, beat) => (
-                <div key={beat} className={cn("flex min-w-0 flex-1", beat > 0 && "border-l border-muted-foreground/30")}>
+                <div
+                  key={beat}
+                  className={cn(
+                    "flex min-w-0 flex-1",
+                    beat > 0 && "border-l border-muted-foreground/30"
+                  )}
+                >
                   {Array.from({ length: subdivision }, (_, k) => {
                     const index = bar * perBar + beat * subdivision + k
                     const step = steps[index] ?? null
                     const on = index === activeIndex
                     const pick = picks[index]
                     return (
-                      <div key={k} className="flex min-w-0 flex-1 flex-col items-center">
+                      <div
+                        key={k}
+                        className="flex min-w-0 flex-1 flex-col items-center"
+                      >
                         {Array.from({ length: 6 }, (_, row) => {
                           const string = 5 - row
                           const here = step && step.string === string
                           return (
                             <div
                               key={row}
-                              className={cn("flex w-full items-center justify-center", compact ? "h-5" : "h-6")}
+                              className={cn(
+                                "flex w-full items-center justify-center",
+                                compact ? "h-5" : "h-6"
+                              )}
                             >
                               {here && (
                                 <span
                                   className={cn(
-                                    "relative rounded px-0.5 font-bold tabular-nums leading-none",
+                                    "relative rounded px-0.5 leading-none font-bold tabular-nums transition-[background-color,color,transform] duration-75",
                                     compact ? "text-xs" : "text-sm",
                                     "bg-card",
-                                    on && "scale-110 bg-primary text-primary-foreground"
+                                    on &&
+                                      "scale-110 bg-primary text-primary-foreground"
                                   )}
                                 >
                                   {step.fret}
@@ -101,11 +129,19 @@ export function TabView({
                         <span
                           className={cn(
                             "mt-1 text-sm leading-none font-bold",
-                            pick === "up" ? "text-primary/80" : "text-muted-foreground",
+                            pick === "up"
+                              ? "text-primary/80"
+                              : "text-muted-foreground",
                             on && "text-primary"
                           )}
                         >
-                          {pick === "down" ? "↓" : pick === "up" ? "↑" : step ? "·" : ""}
+                          {pick === "down"
+                            ? "↓"
+                            : pick === "up"
+                              ? "↑"
+                              : step
+                                ? "·"
+                                : ""}
                         </span>
                       </div>
                     )

@@ -22,6 +22,13 @@ export type LeadPlayback = "junto" | "clique"
 /** duração do Treino do dia, em minutos */
 export type RoutineMinutes = 15 | 30 | 60
 
+/** Jogo das notas: modo, região do braço e se entram ♯/♭. */
+export type NoteGamePrefs = {
+  mode: "qual" | "ache"
+  rangeId: string
+  naturals: boolean
+}
+
 /** "Subir sozinho": o BPM do exercício sobe a cada tantas voltas até a meta. */
 export type AutoSpeed = { enabled: boolean; step: number; everyLoops: number }
 
@@ -80,6 +87,9 @@ type SettingsState = {
   gapClick: boolean
   leadPlayback: LeadPlayback
   routineMinutes: RoutineMinutes
+  noteGamePrefs: NoteGamePrefs
+  /** sons curtos de acerto/erro e de corda afinada */
+  uiSounds: boolean
 
   set: (patch: Partial<Omit<SettingsState, "set">>) => void
   setBpm: (bpm: number) => void
@@ -123,11 +133,15 @@ export const useSettings = create<SettingsState>()(
       gapClick: false,
       leadPlayback: "junto",
       routineMinutes: 30,
+      noteGamePrefs: { mode: "qual", rangeId: "graves", naturals: true },
+      uiSounds: true,
 
       set: (patch) => set(patch),
       setBpm: (bpm) => set({ bpm: clampBpm(bpm) }),
       setProgressionBpm: (id, bpm) =>
-        set((s) => ({ progressionBpms: { ...s.progressionBpms, [id]: clampBpm(bpm) } })),
+        set((s) => ({
+          progressionBpms: { ...s.progressionBpms, [id]: clampBpm(bpm) },
+        })),
       setProgressionKey: (id, delta) =>
         set((s) => {
           const progressionKeys = { ...s.progressionKeys }
@@ -135,8 +149,10 @@ export const useSettings = create<SettingsState>()(
           else progressionKeys[id] = delta
           return { progressionKeys }
         }),
-      setTrainer: (patch) => set((s) => ({ trainer: { ...s.trainer, ...patch } })),
-      setAutoSpeed: (patch) => set((s) => ({ autoSpeed: { ...s.autoSpeed, ...patch } })),
+      setTrainer: (patch) =>
+        set((s) => ({ trainer: { ...s.trainer, ...patch } })),
+      setAutoSpeed: (patch) =>
+        set((s) => ({ autoSpeed: { ...s.autoSpeed, ...patch } })),
     }),
     {
       name: "guitarra:settings",

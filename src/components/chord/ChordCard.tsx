@@ -47,21 +47,31 @@ export function ChordCard({
   return (
     <figure
       className={cn(
-        "flex flex-col items-center gap-1 rounded-xl bg-paper text-ink transition-[box-shadow,opacity] duration-200",
+        "flex flex-col items-center gap-1 rounded-xl bg-paper text-ink shadow-paper transition-[box-shadow,opacity,filter] duration-200",
         s.box,
         highlight && "glow-amber",
-        dimmed && "opacity-55",
+        dimmed && "opacity-60 saturate-50",
         className
       )}
     >
       <figcaption className="flex flex-col items-center text-center leading-none">
-        <span className={cn("font-display font-extrabold tracking-tight", s.symbol)}>{prettySymbol(chord.symbol)}</span>
-        {showName && size !== "sm" && <span className="mt-1 text-sm font-medium text-ink/70">{chord.name}</span>}
+        <span
+          className={cn("font-display font-extrabold tracking-tight", s.symbol)}
+        >
+          {prettySymbol(chord.symbol)}
+        </span>
+        {showName && size !== "sm" && (
+          <span className="mt-1 text-sm font-medium text-ink/70">
+            {chord.name}
+          </span>
+        )}
         {showPosition && size !== "sm" && chord.position && (
           <span className="mt-1 text-xs text-ink/55">{chord.position}</span>
         )}
         {chord.hint && size !== "sm" && (
-          <span className="mt-1 rounded-full bg-ink/8 px-2 py-0.5 text-xs font-semibold text-ink/70">{chord.hint}</span>
+          <span className="mt-1 rounded-full bg-ink/8 px-2 py-0.5 text-xs font-semibold text-ink/70">
+            {chord.hint}
+          </span>
         )}
       </figcaption>
       <ChordDiagram chord={chord} />
@@ -70,7 +80,11 @@ export function ChordCard({
           variant="ghost"
           size="sm"
           className="mt-0.5 text-ink/80 hover:bg-ink/10 hover:text-ink"
-          onClick={() => void playStrum(chordFrequencies(chord, a4), { distorted: chord.quality === "power" })}
+          onClick={() =>
+            void playStrum(chordFrequencies(chord, a4), {
+              distorted: chord.quality === "power",
+            })
+          }
           aria-label={`Ouvir o acorde ${prettySymbol(chord.symbol)}`}
         >
           <Volume2Icon data-icon="inline-start" />

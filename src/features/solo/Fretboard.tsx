@@ -1,3 +1,5 @@
+import { useRef, useState } from "react"
+
 import { cn } from "@/lib/utils"
 
 import { stringNumber, type Pos } from "./fretboard"
@@ -8,7 +10,8 @@ import { stringNumber, type Pos } from "./fretboard"
  * está tocando agora e acertos/erros no jogo das notas.
  */
 
-export type DotKind = "scale" | "root" | "chord" | "active" | "hit" | "miss" | "ghost"
+export type DotKind =
+  "scale" | "root" | "chord" | "active" | "hit" | "miss" | "ghost"
 
 export type Dot = Pos & { kind: DotKind; label?: string }
 
@@ -62,23 +65,67 @@ export function Fretboard({
   const width = neckX + cells * FRET_W + 8
   const height = TOP * 2 + STRING_GAP * 5 + 18
   const y = (string: number) => TOP + (5 - string) * STRING_GAP
-  const x = (fret: number) => (fret === 0 ? LEFT + OPEN_W / 2 : neckX + (fret - first + 0.5) * FRET_W)
+  const x = (fret: number) =>
+    fret === 0 ? LEFT + OPEN_W / 2 : neckX + (fret - first + 0.5) * FRET_W
   const neckTop = TOP - 8
   const neckBottom = y(0) + 8
   const midY = (neckTop + neckBottom) / 2
 
+  // teclado: uma casa por vez recebe o foco (setas andam, Enter/Espaço escolhem)
+  const svgRef = useRef<SVGSVGElement>(null)
+  const [cursor, setCursor] = useState<Pos>({
+    string: 0,
+    fret: showOpen ? 0 : first,
+  })
+  const moveCursor = (next: Pos) => {
+    const minFret = showOpen ? 0 : first
+    const pos = {
+      string: Math.min(5, Math.max(0, next.string)),
+      fret: Math.min(to, Math.max(minFret, next.fret)),
+    }
+    setCursor(pos)
+    svgRef.current
+      ?.querySelector<SVGRectElement>(`[data-cell="${pos.string}-${pos.fret}"]`)
+      ?.focus()
+  }
+  const onCellKey = (event: React.KeyboardEvent, pos: Pos) => {
+    const moves: Record<string, Pos> = {
+      ArrowLeft: { string: pos.string, fret: pos.fret - 1 },
+      ArrowRight: { string: pos.string, fret: pos.fret + 1 },
+      ArrowUp: { string: pos.string + 1, fret: pos.fret },
+      ArrowDown: { string: pos.string - 1, fret: pos.fret },
+    }
+    if (moves[event.key]) {
+      event.preventDefault()
+      moveCursor(moves[event.key])
+    } else if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault()
+      onPick?.(pos)
+    }
+  }
+
   // ordem de desenho: o ponto ativo por cima de tudo
-  const ordered = [...dots].sort((a, b) => Number(a.kind === "active") - Number(b.kind === "active"))
+  const ordered = [...dots].sort(
+    (a, b) => Number(a.kind === "active") - Number(b.kind === "active")
+  )
 
   return (
     <svg
+      ref={svgRef}
       viewBox={`0 0 ${width} ${height}`}
-      role="img"
+      role={onPick ? "group" : "img"}
       aria-label={label}
       className={cn("block h-auto w-full select-none", className)}
     >
       {/* madeira do braço */}
-      <rect x={neckX} y={neckTop} width={cells * FRET_W} height={neckBottom - neckTop} rx={4} fill="var(--rail)" />
+      <rect
+        x={neckX}
+        y={neckTop}
+        width={cells * FRET_W}
+        height={neckBottom - neckTop}
+        rx={4}
+        fill="var(--rail)"
+      />
 
       {/* marcações (bolinhas do braço) */}
       {Array.from({ length: cells }, (_, i) => first + i).map((fret) => {
@@ -90,7 +137,15 @@ export function Fretboard({
               <circle cx={cx} cy={(y(3) + y(4)) / 2} r={5} />
             </g>
           )
-        return INLAYS.includes(fret) ? <circle key={`in-${fret}`} cx={cx} cy={midY} r={5} fill="var(--muted)" /> : null
+        return INLAYS.includes(fret) ? (
+          <circle
+            key={`in-${fret}`}
+            cx={cx}
+            cy={midY}
+            r={5}
+            fill="var(--muted)"
+          />
+        ) : null
       })}
 
       {/* trastes */}
@@ -101,7 +156,9 @@ export function Fretboard({
           x2={neckX + i * FRET_W}
           y1={neckTop}
           y2={neckBottom}
-          stroke={i === 0 && showOpen ? "var(--paper)" : "var(--muted-foreground)"}
+          stroke={
+            i === 0 && showOpen ? "var(--paper)" : "var(--muted-foreground)"
+          }
           strokeOpacity={i === 0 && showOpen ? 0.9 : 0.45}
           strokeWidth={i === 0 && showOpen ? 5 : 2}
         />
@@ -142,7 +199,9 @@ export function Fretboard({
           y={height - 4}
           textAnchor="middle"
           fontSize={11}
-          fontWeight={[3, 5, 7, 9, 12, 15, 17, 19, 21].includes(fret) ? 800 : 500}
+          fontWeight={
+            [3, 5, 7, 9, 12, 15, 17, 19, 21].includes(fret) ? 800 : 500
+          }
           fill="var(--muted-foreground)"
           fontFamily="var(--font-sans)"
         >
@@ -160,15 +219,19 @@ export function Fretboard({
             return (
               <rect
                 key={`hit-${s}-${fret}`}
+                data-cell={`${s}-${fret}`}
                 role="button"
-                tabIndex={-1}
+                tabIndex={cursor.string === s && cursor.fret === fret ? 0 : -1}
                 aria-label={`${stringNumber(s)}ª corda, ${fret === 0 ? "solta" : `casa ${fret}`}`}
-                x={cx - w / 2}
-                y={y(s) - STRING_GAP / 2}
-                width={w}
-                height={STRING_GAP}
+                x={cx - w / 2 + 1}
+                y={y(s) - STRING_GAP / 2 + 1}
+                width={w - 2}
+                height={STRING_GAP - 2}
+                rx={4}
                 fill="transparent"
-                className="cursor-pointer hover:fill-[color-mix(in_oklab,var(--primary)_18%,transparent)]"
+                className="cursor-pointer outline-none hover:fill-[color-mix(in_oklab,var(--primary)_18%,transparent)] focus-visible:fill-[color-mix(in_oklab,var(--primary)_22%,transparent)] focus-visible:stroke-primary focus-visible:[stroke-width:2]"
+                onFocus={() => setCursor({ string: s, fret })}
+                onKeyDown={(e) => onCellKey(e, { string: s, fret })}
                 onClick={() => onPick({ string: s, fret })}
               />
             )
@@ -185,13 +248,27 @@ export function Fretboard({
           const r = active ? 11 : 9.5
           return (
             <g key={`${d.string}-${d.fret}-${d.kind}`} pointerEvents="none">
-              {active && <circle cx={cx} cy={cy} r={16} fill="var(--primary)" opacity={0.28} />}
+              {active && (
+                <circle
+                  cx={cx}
+                  cy={cy}
+                  r={16}
+                  fill="var(--primary)"
+                  opacity={0.28}
+                />
+              )}
               <circle
                 cx={cx}
                 cy={cy}
                 r={r}
                 fill={FILL[d.kind]}
-                stroke={d.kind === "ghost" ? "var(--muted-foreground)" : d.kind === "root" ? "var(--paper)" : "none"}
+                stroke={
+                  d.kind === "ghost"
+                    ? "var(--muted-foreground)"
+                    : d.kind === "root"
+                      ? "var(--paper)"
+                      : "none"
+                }
                 strokeWidth={d.kind === "ghost" ? 1.5 : 1.2}
                 strokeDasharray={d.kind === "ghost" ? "3 2" : undefined}
               />
@@ -217,7 +294,11 @@ export function Fretboard({
 }
 
 /** Legenda das cores do braço. */
-export function FretboardLegend({ kinds }: { kinds: { kind: DotKind; text: string }[] }) {
+export function FretboardLegend({
+  kinds,
+}: {
+  kinds: { kind: DotKind; text: string }[]
+}) {
   return (
     <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-muted-foreground">
       {kinds.map(({ kind, text }) => (
@@ -227,7 +308,10 @@ export function FretboardLegend({ kinds }: { kinds: { kind: DotKind; text: strin
             className="inline-block size-3.5 rounded-full"
             style={{
               background: FILL[kind],
-              border: kind === "ghost" ? "1.5px dashed var(--muted-foreground)" : undefined,
+              border:
+                kind === "ghost"
+                  ? "1.5px dashed var(--muted-foreground)"
+                  : undefined,
               outline: kind === "root" ? "1.5px solid var(--paper)" : undefined,
             }}
           />
