@@ -7,8 +7,17 @@
  * Existe uma única instância (`metronome`), compartilhada pela página do
  * metrônomo e pelo player de progressões.
  */
-import { getAudioContext, getMasterOutput, resumeAudio } from "@/lib/audio/audio-context"
-import type { ClickSound, Subdivision, TimeSignature, TrainerSettings } from "@/stores/settings"
+import {
+  getAudioContext,
+  getMasterOutput,
+  resumeAudio,
+} from "@/lib/audio/audio-context"
+import type {
+  ClickSound,
+  Subdivision,
+  TimeSignature,
+  TrainerSettings,
+} from "@/stores/settings"
 
 /** 0 = tempo comum, 1 = acento médio, 2 = acento forte */
 export type BeatLevel = 0 | 1 | 2
@@ -53,7 +62,10 @@ type Listener<T> = (value: T) => void
 const LOOKAHEAD = 0.12
 const INTERVAL_MS = 25
 
-export function timeSignatureInfo(ts: TimeSignature): { beatsPerBar: number; accents: BeatLevel[] } {
+export function timeSignatureInfo(ts: TimeSignature): {
+  beatsPerBar: number
+  accents: BeatLevel[]
+} {
   switch (ts) {
     case "2/4":
       return { beatsPerBar: 2, accents: [2, 0] }
@@ -75,9 +87,24 @@ export function isGapBar(bar: number, gapBars: number): boolean {
 
 type ClickLevel = "forte" | "medio" | "normal" | "sub"
 
-const CLICK_VOLUME: Record<ClickLevel, number> = { forte: 1, medio: 0.78, normal: 0.62, sub: 0.3 }
-const BIP_FREQ: Record<ClickLevel, number> = { forte: 1760, medio: 1318.5, normal: 1046.5, sub: 784 }
-const WOOD_FREQ: Record<ClickLevel, number> = { forte: 1280, medio: 1050, normal: 900, sub: 720 }
+const CLICK_VOLUME: Record<ClickLevel, number> = {
+  forte: 1,
+  medio: 0.78,
+  normal: 0.62,
+  sub: 0.3,
+}
+const BIP_FREQ: Record<ClickLevel, number> = {
+  forte: 1760,
+  medio: 1318.5,
+  normal: 1046.5,
+  sub: 784,
+}
+const WOOD_FREQ: Record<ClickLevel, number> = {
+  forte: 1280,
+  medio: 1050,
+  normal: 900,
+  sub: 720,
+}
 
 class MetronomeEngine {
   private config: EngineConfig = {
@@ -122,7 +149,11 @@ class MetronomeEngine {
   configure(patch: Partial<EngineConfig>) {
     this.config = { ...this.config, ...patch }
     if (patch.volume !== undefined && this.output) {
-      this.output.gain.setTargetAtTime(patch.volume, getAudioContext().currentTime, 0.01)
+      this.output.gain.setTargetAtTime(
+        patch.volume,
+        getAudioContext().currentTime,
+        0.01
+      )
     }
     // se o compasso encolheu, evita ficar preso num tempo que não existe mais
     if (this.beat >= this.config.beatsPerBar) this.beat = 0
@@ -186,7 +217,10 @@ class MetronomeEngine {
   private startClock() {
     if (!this.worker) {
       try {
-        this.worker = new Worker(new URL("./clock.worker.ts", import.meta.url), { type: "module" })
+        this.worker = new Worker(
+          new URL("./clock.worker.ts", import.meta.url),
+          { type: "module" }
+        )
         this.worker.onmessage = () => this.scheduler()
       } catch {
         this.worker = null
@@ -218,7 +252,8 @@ class MetronomeEngine {
     if (!this.running) return
     const ctx = getAudioContext()
     // se o relógio atrasou demais (máquina travou), ressincroniza sem rajada de cliques
-    if (this.nextTime < ctx.currentTime - 0.05) this.nextTime = ctx.currentTime + 0.02
+    if (this.nextTime < ctx.currentTime - 0.05)
+      this.nextTime = ctx.currentTime + 0.02
     while (this.nextTime < ctx.currentTime + LOOKAHEAD) {
       this.scheduleCurrent(ctx)
       this.advance()
@@ -244,9 +279,16 @@ class MetronomeEngine {
     let level: ClickLevel
     if (this.sub > 0) level = "sub"
     else if (!accentEnabled) level = "normal"
-    else level = accents[this.beat] === 2 ? "forte" : accents[this.beat] === 1 ? "medio" : "normal"
+    else
+      level =
+        accents[this.beat] === 2
+          ? "forte"
+          : accents[this.beat] === 1
+            ? "medio"
+            : "normal"
 
-    if (!muted && (level !== "sub" || this.config.subClicks)) this.playClick(ctx, this.nextTime, level)
+    if (!muted && (level !== "sub" || this.config.subClicks))
+      this.playClick(ctx, this.nextTime, level)
     this.scheduleListeners.forEach((l) => l(event))
     this.queue.push(event)
     if (this.queue.length > 64) this.queue.splice(0, this.queue.length - 64)
@@ -309,6 +351,24 @@ class MetronomeEngine {
     osc.connect(env)
     osc.start(time)
     osc.stop(time + 0.09)
+
+    // parcial inarmônico de bloco de madeira: dá o "toc" definido
+    const knock = ctx.createOscillator()
+    knock.type = "sine"
+    knock.frequency.value = f * 2.41
+    const knockEnv = ctx.createGain()
+    knockEnv.gain.setValueAtTime(0, time)
+    knockEnv.gain.linearRampToValueAtTime(
+      volume * (level === "forte" ? 0.42 : 0.3),
+      time + 0.001
+    )
+    knockEnv.gain.exponentialRampToValueAtTime(
+      0.0001,
+      time + (level === "forte" ? 0.04 : 0.028)
+    )
+    knock.connect(knockEnv).connect(out)
+    knock.start(time)
+    knock.stop(time + 0.05)
 
     const noise = ctx.createBufferSource()
     noise.buffer = this.noise

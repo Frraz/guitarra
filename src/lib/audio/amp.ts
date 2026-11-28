@@ -6,6 +6,7 @@
  * que imita o alto-falante e corta o chiado → volume → saída principal.
  */
 import { getAudioContext, getMasterOutput } from "./audio-context"
+import { getRoomSend } from "./body"
 
 let input: GainNode | null = null
 
@@ -65,5 +66,9 @@ export function getAmpInput(): AudioNode {
     .connect(speaker)
     .connect(volume)
     .connect(getMasterOutput())
+  // um pouco de sala também no som distorcido
+  const send = ctx.createGain()
+  send.gain.value = 0.35
+  volume.connect(send).connect(getRoomSend())
   return input
 }

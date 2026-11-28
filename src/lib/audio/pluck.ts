@@ -5,7 +5,8 @@
  * então a afinação do som é exata (essencial para o tom de referência do afinador).
  */
 import { getAmpInput } from "./amp"
-import { getMasterOutput, resumeAudio } from "./audio-context"
+import { resumeAudio } from "./audio-context"
+import { getCleanInput } from "./body"
 
 type PluckOptions = {
   /** duração renderizada em segundos */
@@ -104,10 +105,17 @@ type Tone = {
   palmMute?: boolean
   /** corda abafada pela mão esquerda: só o "tchk" da palhetada (chuck) */
   dead?: boolean
+  /** ataque mais brilhante (palhetada para cima, que pega as cordas por baixo) */
+  bright?: boolean
 }
 
-function getPluckBuffer(ctx: BaseAudioContext, frequency: number, duration: number, { palmMute = false, dead = false }: Tone = {}) {
-  const kind = dead ? "dead" : palmMute ? "pm" : "open"
+function getPluckBuffer(
+  ctx: BaseAudioContext,
+  frequency: number,
+  duration: number,
+  { palmMute = false, dead = false, bright = false }: Tone = {}
+) {
+  const kind = dead ? "dead" : palmMute ? "pm" : bright ? "bright" : "open"
   const key = `${frequency.toFixed(3)}:${ctx.sampleRate}:${duration}:${kind}`
   let buffer = bufferCache.get(key)
   if (!buffer) {
@@ -116,7 +124,9 @@ function getPluckBuffer(ctx: BaseAudioContext, frequency: number, duration: numb
     const samples = renderPluck(frequency, ctx.sampleRate, {
       duration,
       t60: dead ? 0.035 : palmMute ? 0.16 : frequency < 120 ? 4 : 3,
-      brightness: dead ? 0.9 : palmMute ? 0.32 : 0.55,
+      brightness: dead ? 0.9 : palmMute ? 0.32 : bright ? 0.68 : 0.55,
+      // para cima a palheta pega a corda mais perto da ponte: timbre mais fino
+      pickPosition: bright ? 0.1 : 0.14,
     })
     buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate)
     buffer.copyToChannel(samples as Float32Array<ArrayBuffer>, 0)
@@ -150,6 +160,14 @@ type ScheduleOptions = Tone & {
   distorted?: boolean
   /** grupo de vozes: a próxima palhetada do mesmo grupo abafa esta */
   group?: string
+  /** posição no estéreo, −1 (esquerda) a 1 (direita) */
+  pan?: number
+}
+
+/** Graves um pouco à esquerda, agudos um pouco à direita, como ouvindo de frente para a guitarra. */
+export function panForFrequency(frequency: number) {
+  const octavesAboveLowE = Math.log2(Math.max(1, frequency) / 82.41)
+  return Math.max(-0.3, Math.min(0.3, (octavesAboveLowE / 3 - 0.5) * 0.6))
 }
 
 /**
@@ -159,13 +177,33 @@ type ScheduleOptions = Tone & {
 export function schedulePluck(
   ctx: AudioContext,
   frequency: number,
-  { when, volume = 0.7, duration = 3, palmMute = false, dead = false, distorted = false, group }: ScheduleOptions = {}
+  {
+    when,
+    volume = 0.7,
+    duration = 3,
+    palmMute = false,
+    dead = false,
+    bright = false,
+    distorted = false,
+    group,
+    pan,
+  }: ScheduleOptions = {}
 ) {
   const source = ctx.createBufferSource()
-  source.buffer = getPluckBuffer(ctx, frequency, dead ? 0.12 : palmMute ? 0.5 : duration, { palmMute, dead })
+  source.buffer = getPluckBuffer(
+    ctx,
+    frequency,
+    dead ? 0.12 : palmMute ? 0.5 : duration,
+    { palmMute, dead, bright }
+  )
   const gain = ctx.createGain()
   gain.gain.value = volume
-  source.connect(gain).connect(distorted ? getAmpInput() : getMasterOutput())
+  const panner = ctx.createStereoPanner()
+  panner.pan.value = pan ?? panForFrequency(frequency)
+  source
+    .connect(gain)
+    .connect(panner)
+    .connect(distorted ? getAmpInput() : getCleanInput())
   source.start(when ?? ctx.currentTime)
   if (group) {
     const list = voices.get(group) ?? []
@@ -220,13 +258,73 @@ export function scheduleStrum(
   if (group) choke(group, start)
   const up = direction === "up"
   const strings = up ? upStrokeStrings(frequencies) : frequencies
-  const gap = spread ?? (dead ? 0.006 : palmMute ? 0.004 : distorted ? 0.008 : up ? 0.018 : 0.028)
+  const gap =
+    spread ??
+    (dead ? 0.006 : palmMute ? 0.004 : distorted ? 0.008 : up ? 0.016 : 0.026)
   const base = volume ?? (distorted ? 0.5 : 0.42)
   // para cima soa mais leve; o chuck é só um estalo
-  const level = dead ? base * 0.55 : up ? base * 0.78 : base
+  const level = dead ? base * 0.55 : up ? base * 0.74 : base
+  const last = strings.length - 1
   strings.forEach((f, i) => {
-    schedulePluck(ctx, f, { when: start + i * gap, volume: level, duration: 3, palmMute, dead, distorted, group })
+    // mão humana: cada corda chega um pouco antes ou depois e com força diferente.
+    // Na descida, a primeira corda (a do baixo) sai mais forte; na subida, a aguda.
+    const jitter = (Math.random() - 0.5) * 0.003
+    const velocity =
+      level *
+      (0.94 + Math.random() * 0.1) *
+      (i === 0 ? 1.08 : 1 - (i / Math.max(1, last)) * 0.08)
+    schedulePluck(ctx, f, {
+      when: start + Math.max(0, i * gap + jitter),
+      volume: velocity,
+      duration: 3,
+      palmMute,
+      dead,
+      bright: up && !palmMute && !dead,
+      distorted,
+      group,
+    })
   })
+  if (dead) scheduleScratch(ctx, start, base, distorted)
+}
+
+let scratchNoise: AudioBuffer | null = null
+
+/** Chuck: o "tchk" percussivo das cordas abafadas batendo nos trastes. */
+function scheduleScratch(
+  ctx: AudioContext,
+  when: number,
+  level: number,
+  distorted: boolean
+) {
+  if (!scratchNoise || scratchNoise.sampleRate !== ctx.sampleRate) {
+    const length = Math.floor(ctx.sampleRate * 0.06)
+    scratchNoise = ctx.createBuffer(1, length, ctx.sampleRate)
+    const data = scratchNoise.getChannelData(0)
+    let seed = 99
+    for (let i = 0; i < length; i++) {
+      seed = (seed * 1664525 + 1013904223) >>> 0
+      data[i] = (seed / 4294967296) * 2 - 1
+    }
+  }
+  const source = ctx.createBufferSource()
+  source.buffer = scratchNoise
+  const band = ctx.createBiquadFilter()
+  band.type = "bandpass"
+  band.frequency.value = 1900
+  band.Q.value = 0.9
+  const env = ctx.createGain()
+  env.gain.setValueAtTime(0.0001, when)
+  env.gain.exponentialRampToValueAtTime(
+    level * (distorted ? 0.35 : 0.9),
+    when + 0.003
+  )
+  env.gain.exponentialRampToValueAtTime(0.0001, when + 0.045)
+  source
+    .connect(band)
+    .connect(env)
+    .connect(distorted ? getAmpInput() : getCleanInput())
+  source.start(when)
+  source.stop(when + 0.06)
 }
 
 /**
@@ -236,7 +334,13 @@ export function scheduleStrum(
 export function schedulePick(
   ctx: AudioContext,
   frequency: number,
-  { when, volume = 0.5, distorted = false, group, chokeFirst = false }: {
+  {
+    when,
+    volume = 0.5,
+    distorted = false,
+    group,
+    chokeFirst = false,
+  }: {
     when: number
     volume?: number
     distorted?: boolean
@@ -248,7 +352,14 @@ export function schedulePick(
   schedulePluck(ctx, frequency, { when, volume, duration: 3, distorted, group })
 }
 
-export async function playStrum(frequencies: number[], { distorted = false }: { distorted?: boolean } = {}) {
+export async function playStrum(
+  frequencies: number[],
+  { distorted = false }: { distorted?: boolean } = {}
+) {
   const ctx = await resumeAudio()
-  scheduleStrum(ctx, frequencies, { when: ctx.currentTime + 0.01, distorted, group: "preview" })
+  scheduleStrum(ctx, frequencies, {
+    when: ctx.currentTime + 0.01,
+    distorted,
+    group: "preview",
+  })
 }
