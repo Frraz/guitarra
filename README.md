@@ -132,7 +132,9 @@ Outros comandos:
 | `pnpm dev` | Modo desenvolvimento, com recarga automática |
 | `pnpm check` | Tipos, lint e testes |
 
-## Atalhos de teclado (metrônomo e progressões)
+## Atalhos de teclado
+
+No metrônomo e nos exercícios (progressões e solo):
 
 | Tecla | Ação |
 |---|---|
@@ -140,7 +142,13 @@ Outros comandos:
 | ← / → | −1 / +1 BPM |
 | ↓ / ↑ | −5 / +5 BPM |
 | T | Tap tempo |
+| F | Abrir ou fechar o modo foco (só nos exercícios) |
+| [ / ] | Exercício anterior / próximo |
 | Esc | Sair do modo foco |
+
+No metrônomo, o número do BPM também muda arrastando para cima ou para baixo, ou com a roda do mouse.
+
+No jogo **Notas do braço**, as teclas C D E F G A B respondem no modo "Qual é a nota?". No modo "Ache a nota", as setas andam pelas casas e Enter escolhe.
 
 ## Dicas para o afinador
 
@@ -166,7 +174,7 @@ Vite, React 19, TypeScript, Tailwind CSS 4 e shadcn/ui. O áudio é todo feito c
 
 - **Detecção de nota**: método McLeod, pela biblioteca [pitchy](https://github.com/ianprime0509/pitchy).
 - **Metrônomo**: agendamento antecipado (*lookahead*), com o relógio rodando num Web Worker.
-- **Sons de corda**: síntese Karplus-Strong.
+- **Sons de corda**: síntese Karplus-Strong, passando por ressonâncias de corpo, estéreo por corda e um pouco de sala (reverb por convolução, em `lib/audio/body.ts`).
 
 As preferências ficam no `localStorage` (zustand).
 
@@ -180,5 +188,7 @@ src/
   features/chords/         modelo, gerador e catálogo de acordes
   server/dados-plugin.ts   API local que grava dados/minhas-progressoes.json
   components/chord/        diagrama de acorde (SVG no estilo do PDF)
+  components/layout/       menu, Page, Panel e peças de layout comuns
+  components/practice/     transporte (botão Tocar, doca, modo foco) e layout dos players
   lib/audio, lib/music     Web Audio e teoria musical
 ```
