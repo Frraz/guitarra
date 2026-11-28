@@ -46,6 +46,17 @@
   --color-paper: var(--paper);
   --color-ink: var(--ink);
   --color-finger: var(--finger);
+  --color-brass: var(--brass);
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
+
+  --shadow-panel: 0 1px 0 0 rgb(255 255 255 / 0.035) inset, 0 14px 32px -18px rgb(0 0 0 / 0.75);
+  --shadow-lift: 0 1px 0 0 rgb(255 255 255 / 0.05) inset, 0 18px 40px -16px rgb(0 0 0 / 0.8);
+  --shadow-paper: 0 1px 0 0 rgb(255 255 255 / 0.6) inset, 0 10px 24px -14px rgb(0 0 0 / 0.85);
 
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -85,6 +96,39 @@
   --paper: #f5efe1; /* papel da cifra */
   --ink: #1b1512;
   --finger: #f08a1c; /* laranja dos números de dedo no PDF */
+
+  /* três níveis de madeira: trilho (mais escuro) → base → painel → elevado */
+  --surface-1: #241a16;
+  --surface-2: #2a1f1a;
+  --surface-3: #352821;
+  /* latão: trastes e divisórias do "rack" */
+  --brass: #c9a46a;
+  /* brilho da válvula acesa */
+  --glow: color-mix(in oklab, var(--primary) 55%, transparent);
+}
+
+/*
+ * Escala por faixa de tela: em monitores grandes (Full HD+, 2K, 4K) tudo
+ * cresce junto (o Tailwind trabalha em rem). Degraus fixos, não fluidos,
+ * para a interface ficar previsível.
+ */
+html {
+  font-size: 100%;
+}
+@media (min-width: 1600px) {
+  html {
+    font-size: 106.25%;
+  }
+}
+@media (min-width: 2200px) {
+  html {
+    font-size: 112.5%;
+  }
+}
+@media (min-width: 3000px) {
+  html {
+    font-size: 131.25%;
+  }
 }
 
 @layer base {
@@ -104,6 +148,29 @@
   }
   ::selection {
     background: color-mix(in oklab, var(--primary) 40%, transparent);
+  }
+  input,
+  textarea {
+    caret-color: var(--primary);
+  }
+  :focus-visible {
+    outline-offset: 2px;
+  }
+  a {
+    text-underline-offset: 0.2em;
+  }
+  /* barras de rolagem na cor da madeira */
+  html {
+    scrollbar-color: color-mix(in oklab, var(--muted-foreground) 35%, transparent) transparent;
+    scrollbar-width: thin;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
   }
 }
 
@@ -126,7 +193,28 @@
   .glow-amber {
     box-shadow:
       0 0 0 2px var(--primary),
-      0 0 28px -4px color-mix(in oklab, var(--primary) 55%, transparent);
+      0 10px 34px -6px color-mix(in oklab, var(--primary) 55%, transparent);
+  }
+  /* divisória de latão do "rack" */
+  .rule-brass {
+    background-image: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in oklab, var(--brass) 45%, transparent) 12%,
+      color-mix(in oklab, var(--brass) 45%, transparent) 88%,
+      transparent
+    );
+  }
+  /* grades que usam a largura inteira em telas grandes */
+  .grid-cards {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  }
+  .grid-chords {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 10.5rem), 1fr));
   }
 }
 
@@ -135,7 +223,9 @@
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
@@ -158,6 +248,42 @@
   }
   to {
     opacity: 1;
+    transform: none;
+  }
+}
+
+/* acorde novo no palco: entra de baixo, curto, para mostrar que trocou */
+@keyframes chord-in {
+  from {
+    opacity: 0.35;
+    transform: translateY(0.375rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* jogo das notas: erro balança, acerto dá um pulo */
+@keyframes shake-x {
+  0%,
+  100% {
+    transform: none;
+  }
+  20%,
+  60% {
+    transform: translateX(-0.375rem);
+  }
+  40%,
+  80% {
+    transform: translateX(0.375rem);
+  }
+}
+@keyframes pop-in {
+  from {
+    transform: scale(0.94);
+  }
+  to {
     transform: none;
   }
 }
