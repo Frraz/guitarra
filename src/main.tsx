@@ -1,14 +1,15 @@
 import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
+import { RouterProvider } from "react-router"
 
 import "./index.css"
-import App from "./App.tsx"
-import { ThemeProvider } from "@/components/theme-provider.tsx"
+import { router } from "./App"
+import { startPracticeTracker } from "./features/metronome/practice-tracker"
+
+startPracticeTracker()
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <ThemeProvider>
-      <App />
-    </ThemeProvider>
+    <RouterProvider router={router} />
   </StrictMode>
 )
