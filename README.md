@@ -168,6 +168,28 @@ Se a pedaleira não aparecer na lista:
 - **Cabo**: alguns cabos micro-USB só carregam a bateria e não passam áudio. Teste outro que transfira arquivos.
 - **Perfil no Linux**: em Configurações → Som (ou no `pavucontrol`, aba Configuração), mude o perfil do dispositivo USB para um que tenha entrada, como "Duplex estéreo analógico" ou "Pro Audio". Depois desligue e ligue a entrada no app.
 
+## Publicar no VPS (Docker)
+
+Na web, o app roda num container. O Nginx do servidor cuida do HTTPS e pede usuário e senha. O HTTPS é obrigatório: sem ele, o navegador bloqueia o microfone do afinador. "Minhas progressões" ficam num volume do Docker, fora do repositório, então o `git pull` não mexe nelas. O histórico e as preferências ficam no navegador, separados do app local.
+
+### Primeira vez
+
+1. **DNS**: no Cloudflare, crie um registro `A` com nome `guitarra` apontando para o IP do VPS. Deixe a nuvem cinza (DNS only) até o certificado sair.
+2. **Código**: `git clone https://github.com/Frraz/guitarra.git && cd guitarra`. Se o repositório for privado, use uma deploy key do GitHub.
+3. **Container**: `docker compose up -d --build`. Ele escuta só em `127.0.0.1:5199`. Se a porta estiver ocupada, crie um `.env` com `GUITARRA_PORTA=outra` e ajuste o Nginx.
+4. **Senha**: `sudo apt install apache2-utils && sudo htpasswd -cB /etc/nginx/.htpasswd-guitarra seu@email.com`. O usuário pode ser o e-mail ou um nome, e a senha pode ser curta, como 4 números.
+5. **Nginx**: siga os passos no topo de [deploy/nginx-guitarra.conf](deploy/nginx-guitarra.conf). Você copia o arquivo, roda `nginx -t`, recarrega e depois roda `certbot --nginx`.
+
+### Atualizar
+
+Aqui: `git commit` e `git push`. No VPS:
+
+```bash
+cd guitarra && ./scripts/deploy.sh
+```
+
+O script faz o `git pull`, refaz o container, limpa as imagens antigas e confere se o app subiu. Para ver os logs: `docker compose logs -f guitarra`.
+
 ## Stack
 
 Vite, React 19, TypeScript, Tailwind CSS 4 e shadcn/ui. O áudio é todo feito com a Web Audio API:
@@ -186,7 +208,9 @@ src/
   features/progressions/   trilhas (uma por arquivo em trilhas/), PDF, levadas, editor, player
   stores/                  preferências e histórico de prática (localStorage)
   features/chords/         modelo, gerador e catálogo de acordes
-  server/dados-plugin.ts   API local que grava dados/minhas-progressoes.json
+  server/dados-api.ts      API que grava "Minhas progressões" (usada local e no VPS)
+  server/dados-plugin.ts   liga essa API ao Vite (app local, dados/minhas-progressoes.json)
+  server/app.ts, prod.ts   servidor de produção (Docker)
   components/chord/        diagrama de acorde (SVG no estilo do PDF)
   components/layout/       menu, Page, Panel e peças de layout comuns
   components/practice/     transporte (botão Tocar, doca, modo foco) e layout dos players

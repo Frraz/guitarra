@@ -1,0 +1,17 @@
+# Guitarra no VPS. O Nginx do host recebe o HTTPS e repassa para 127.0.0.1:GUITARRA_PORTA.
+# Para trocar a porta, crie um .env ao lado com GUITARRA_PORTA=xxxx.
+services:
+  guitarra:
+    build: .
+    image: guitarra:latest
+    container_name: guitarra
+    restart: unless-stopped
+    ports:
+      # só no localhost do servidor: da internet, o acesso passa pelo Nginx (com senha)
+      - "127.0.0.1:${GUITARRA_PORTA:-5199}:3000"
+    volumes:
+      # "Minhas progressões" ficam aqui, fora do repositório: sobrevivem a pull e rebuild
+      - guitarra-dados:/data
+
+volumes:
+  guitarra-dados:

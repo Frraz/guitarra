@@ -45,7 +45,7 @@ async function request(method: "GET" | "PUT", body?: StoredProgression[]): Promi
       body: body ? JSON.stringify(body) : undefined,
     })
   } catch {
-    throw new Error("O servidor do app não respondeu. Abra o Guitarra pelo atalho Iniciar Guitarra.")
+    throw new Error("O servidor do app não respondeu. Confira a conexão e tente de novo.")
   }
   const data: unknown = await res.json().catch(() => null)
   if (!res.ok) {
