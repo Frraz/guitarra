@@ -240,6 +240,16 @@ O separador roda num container Docker à parte e usa o modelo `htdemucs_6s`, só
 - **Esqueci a senha**: manda um link por e-mail que vale 1 hora. Precisa do e-mail configurado no `.env` (veja abaixo); sem ele, o administrador define uma senha nova no painel.
 - **Administração** (só para o administrador): trocar ou fechar o código de convite, criar contas, mudar usuário ou e-mail, definir senha nova, desativar (a pessoa sai na hora e os dados ficam guardados), tornar administrador e apagar a conta com tudo dela.
 
+**Esqueceu a senha do administrador?** No VPS, pelo terminal:
+
+```bash
+docker compose exec guitarra node server/contas-cli.ts listar                          # mostra as contas
+docker compose exec guitarra node server/contas-cli.ts senha <usuário ou e-mail> <senha nova>
+docker compose exec guitarra node server/contas-cli.ts admin <usuário ou e-mail>       # vira administrador
+docker compose exec guitarra node server/contas-cli.ts criar <usuário> <e-mail> <senha> # administrador novo
+docker compose restart guitarra                                                       # depois de qualquer mudança
+```
+
 As preferências e o progresso (BPM de cada exercício, minutos tocados, treino do dia, ajustes do repertório) são salvos na conta, então valem em qualquer aparelho.
 
 ## Dicas para o afinador
