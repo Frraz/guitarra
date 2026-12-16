@@ -4,6 +4,7 @@ import {
   HouseIcon,
   ListMusicIcon,
   MetronomeIcon,
+  MusicIcon,
   SquareIcon,
   ZapIcon,
   type LucideIcon,
@@ -56,8 +57,16 @@ const NAV: NavItem[] = [
     owner: "progression",
     mobile: true,
   },
+  {
+    to: "/repertorio",
+    label: "Repertório",
+    icon: MusicIcon,
+    owner: "repertorio",
+    mobile: true,
+  },
   { to: "/solo", label: "Solo", icon: ZapIcon, owner: "solo", mobile: true },
-  { to: "/acordes", label: "Acordes", icon: GuitarIcon, mobile: true },
+  // no celular, os acordes aparecem dentro dos players; o menu de baixo tem só 5 lugares
+  { to: "/acordes", label: "Acordes", icon: GuitarIcon },
   {
     to: "/metronomo",
     label: "Metrônomo",

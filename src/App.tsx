@@ -71,6 +71,27 @@ export const router = createBrowserRouter([
         }),
       },
       {
+        path: "repertorio",
+        lazy: async () => ({
+          Component: (await import("@/features/repertorio/RepertorioPage"))
+            .RepertorioPage,
+        }),
+      },
+      {
+        path: "repertorio/:id",
+        lazy: async () => ({
+          Component: (await import("@/features/repertorio/SongPlayerPage"))
+            .SongPlayerPage,
+        }),
+      },
+      {
+        path: "repertorio/:id/editar",
+        lazy: async () => ({
+          Component: (await import("@/features/repertorio/editor/SongEditorPage"))
+            .SongEditorPage,
+        }),
+      },
+      {
         path: "acordes",
         lazy: async () => ({
           Component: (await import("@/features/chords/ChordsPage")).ChordsPage,

@@ -287,3 +287,17 @@ html {
     transform: none;
   }
 }
+
+/* Repertório: a nota que soa acende como a válvula */
+.tab-beat.is-on .tab-knock {
+  fill: var(--primary);
+}
+.tab-beat.is-on .tab-fret {
+  fill: var(--primary-foreground);
+}
+.tab-beat .tab-knock {
+  transition: fill 60ms linear;
+}
+.tab-sheet ::selection {
+  background: color-mix(in oklab, var(--primary) 40%, transparent);
+}

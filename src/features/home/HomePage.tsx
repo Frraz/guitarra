@@ -56,6 +56,8 @@ import { useSettings, type RoutineMinutes } from "@/stores/settings"
 import { LEAD_TRACKS } from "@/features/solo/library"
 import type { LeadTrack } from "@/features/solo/model"
 
+import { RecentSongCard } from "@/features/repertorio/RecentSongCard"
+
 import { dailyRoutine } from "./routine"
 
 const WEEKDAY = ["D", "S", "T", "Q", "Q", "S", "S"]
@@ -172,6 +174,7 @@ export function HomePage() {
             resumed={Boolean(last)}
             upNext={upNext}
           />
+          <RecentSongCard />
           <PracticeMeter secondsByDay={secondsByDay} today={today} />
         </div>
       </div>
