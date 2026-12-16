@@ -9,6 +9,8 @@
     "preview": "vite preview --port 5199 --strictPort",
     "app": "bash scripts/guitarra.sh",
     "parar": "bash scripts/guitarra.sh --parar",
+    "separador": "bash scripts/separador.sh",
+    "separador:parar": "bash scripts/separador.sh --parar",
     "atalho": "bash scripts/install-launcher.sh",
     "test": "vitest run",
     "lint": "eslint .",

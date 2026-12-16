@@ -34,3 +34,6 @@ coverage
 
 # Gravações e faixas do Repertório (grandes; as músicas em JSON continuam junto com os outros dados)
 dados/repertorio/audio/
+
+# Python (separador)
+__pycache__/

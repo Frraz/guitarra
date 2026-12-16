@@ -9,8 +9,24 @@ services:
     ports:
       # só no localhost do servidor: da internet, o acesso passa pelo Nginx (com senha)
       - "127.0.0.1:${GUITARRA_PORTA:-5199}:3000"
+    environment:
+      SEPARADOR_URL: http://separador:8000
     volumes:
-      # "Minhas progressões" ficam aqui, fora do repositório: sobrevivem a pull e rebuild
+      # progressões e repertório ficam aqui, fora do repositório: sobrevivem a pull e rebuild
+      - guitarra-dados:/data
+
+  # Separa a gravação de uma música em guitarra, baixo, bateria, voz, piano e outros
+  # (Demucs, só CPU). Sem porta pública: só o app fala com ele, pela rede interna.
+  # Precisa de ~4 GB de RAM livres enquanto separa. Para não usar: docker compose stop separador
+  separador:
+    build: ./separador
+    image: guitarra-separador:latest
+    container_name: guitarra-separador
+    restart: unless-stopped
+    mem_limit: ${SEPARADOR_MEMORIA:-5g}
+    environment:
+      DADOS_DIR: /data
+    volumes:
       - guitarra-dados:/data
 
 volumes:
