@@ -6,6 +6,7 @@ App pessoal para praticar guitarra, rodando só na sua máquina:
   - **Treino do dia**: uma rotina de 15, 30 ou 60 minutos (você escolhe), com o próximo exercício pendente de cada área: aquecimento e técnica, mão direita, escalas, improviso ou campo harmônico (um dia cada) e notas do braço. Marque cada bloco quando terminar.
   - **Continuar de onde parou**: o último exercício aberto, com o BPM atual e a meta.
   - **Sua semana**: minutos tocados por dia e a sequência de dias. O tempo conta sozinho enquanto o metrônomo ou um exercício estão tocando.
+  - **Repertório**: a última música que você tocou, para voltar direto nela.
   - **Trilhas**: o progresso de cada trilha e o próximo exercício.
   - **Acorde do dia**.
 - **Progressões**, em três abas:
@@ -35,6 +36,11 @@ App pessoal para praticar guitarra, rodando só na sua máquina:
 - Nos dois players:
   - **Subir sozinho**: o BPM sobe a cada tantas voltas até a meta (e fica salvo).
   - **O clique some**: dois compassos com clique e dois sem, para treinar o tempo interno.
+- **Repertório**: as suas músicas, na versão que você toca. Detalhes em [Repertório](#repertório).
+  - Tablatura com ritmo: a casa de cada nota, as hastes e colchetes embaixo, o acorde em cima e a letra embaixo de cada nota.
+  - Escreva do zero (a música toda ou só um solo) ou importe Guitar Pro e tab em texto e mexa só no trecho que quiser.
+  - Toque junto com a gravação (arquivo ou YouTube): a tab anda com a música, com loop de seção, velocidade de 25 a 150 % e tom de −6 a +6 semitons.
+  - Separe a gravação em guitarra, baixo, bateria, voz, piano e outros, e controle o volume de cada uma.
 - **Acordes**: o dicionário.
   - Os 8 acordes do PDF.
   - Abertos com sétima (E7, A7, D7, G7, B7, C7, Am7, Em7, Dm7, Cmaj7…).
@@ -131,6 +137,8 @@ Outros comandos:
 |---|---|
 | `pnpm dev` | Modo desenvolvimento, com recarga automática |
 | `pnpm check` | Tipos, lint e testes |
+| `pnpm separador` | Liga o separador de faixas (Docker) |
+| `pnpm separador:parar` | Desliga o separador |
 
 ## Atalhos de teclado
 
@@ -149,6 +157,76 @@ No metrônomo e nos exercícios (progressões e solo):
 No metrônomo, o número do BPM também muda arrastando para cima ou para baixo, ou com a roda do mouse.
 
 No jogo **Notas do braço**, as teclas C D E F G A B respondem no modo "Qual é a nota?". No modo "Ache a nota", as setas andam pelas casas e Enter escolhe.
+
+No **Repertório**, tocando uma música:
+
+| Tecla | Ação |
+|---|---|
+| Espaço | Tocar ou parar |
+| ← / → | Compasso anterior / próximo |
+| Home | Voltar ao início (ou ao começo do loop) |
+| L | Repetir a seção atual |
+| [ / ] | −5 % / +5 % de velocidade |
+| N | Mostrar casa ou nome da nota |
+| F | Modo palco (tela cheia, duas linhas) |
+| M | Marcar o compasso, no modo "Marcar compassos" (Esc conclui) |
+
+Shift + clique em dois compassos cria um loop entre eles.
+
+No **editor de tablatura**:
+
+| Tecla | Ação |
+|---|---|
+| 0–9 | Casa (dois dígitos em seguida: 12) |
+| ← / → | Tempo anterior / próximo (→ no fim completa o compasso ou cria outro) |
+| ↑ / ↓ | Corda |
+| Home / End, PgUp / PgDn | Começo e fim do compasso, compasso anterior e próximo |
+| + / − | Figura mais longa / mais curta |
+| . | Ponto de aumento |
+| Del | Apagar a nota (Backspace apaga o tempo; com compassos selecionados, apaga os compassos) |
+| Insert | Inserir um tempo |
+| Enter | Novo compasso |
+| H P S (ou /) | Hammer-on, pull-off, slide |
+| B / R | Bend / bend e volta |
+| V (ou ~) | Vibrato |
+| X / N / T | Nota morta / harmônico / tapping |
+| L / M | Ligadura / palm mute |
+| D / U | Palhetada ↓ / ↑ |
+| C / W | Acorde / letra do tempo |
+| Shift + ← → | Selecionar compassos |
+| Ctrl+C / X / V | Copiar, recortar e colar compassos |
+| Ctrl+Z / Y | Desfazer / refazer |
+| Espaço | Ouvir a partir do cursor |
+
+## Repertório
+
+### Escrever uma música
+
+1. Em **Repertório**, clique em **Nova música**, escolha a afinação, o BPM, o compasso e o capotraste.
+2. No editor, as setas andam pela tab e os números digitam a casa. A nota soa enquanto você digita. Quando o compasso enche, → abre o próximo.
+3. Para trechos só de acordes, use **Acorde com levada** no painel do compasso: escolha o acorde e a levada, e o compasso vira tab com as palhetadas certas.
+4. Dê nome às seções (Intro, Verso, Refrão, Solo…) no painel do compasso. No player, cada seção vira um botão para pular ou repetir.
+5. O editor salva sozinho um segundo depois de cada mudança.
+
+### Importar
+
+- **Guitar Pro** (.gp3, .gp4, .gp5, .gpx, .gp) e **MusicXML**: escolha a pista de guitarra e o trecho (a música toda, uma seção ou de um compasso a outro).
+- **Tab em texto**: cole uma tab de site (`e|--5--7--|`). O ritmo é deduzido pela distância entre as notas, então confira as durações depois.
+- No editor, o botão **Importar um trecho aqui** coloca compassos importados depois do compasso selecionado. Assim dá para importar a tab pronta e reescrever só o solo.
+
+### Tocar junto com a gravação
+
+- **Arquivo** (mp3, wav, ogg, opus, m4a, flac ou webm; até 60 MB): fica guardado junto com a música. Com arquivo, você muda a velocidade sem mudar o tom (e o tom sem mudar a velocidade) e pode separar as faixas.
+- **YouTube**: cole o link. O vídeo toca pelo player oficial e nada é baixado. A sincronia é menos precisa e não dá para mudar o tom nem separar faixas.
+- **Sincronizar**: toque a gravação e clique **Compasso 1 é agora** quando a música entrar. Se ela acelera ou atrasa, use **Marcar compassos** e aperte M no começo de cada compasso. Os botões ±50 ms fazem o ajuste fino.
+- **Mixer**: volume, mudo e solo para a gravação (ou cada faixa), a guitarra da tab e o clique.
+
+### Separar faixas (Demucs)
+
+O separador roda num container Docker à parte e usa o modelo `htdemucs_6s`, só no processador. Uma música de 4 minutos leva alguns minutos e usa uns 4 GB de RAM enquanto separa. As faixas ficam salvas: a separação é feita uma vez por gravação.
+
+- **No computador**: `pnpm separador` liga (a primeira vez monta a imagem, uns 2 GB, e demora alguns minutos) e `pnpm separador:parar` desliga.
+- **No VPS**: sobe junto com o app no `docker compose up -d --build` (veja abaixo).
 
 ## Dicas para o afinador
 
@@ -170,7 +248,7 @@ Se a pedaleira não aparecer na lista:
 
 ## Publicar no VPS (Docker)
 
-Na web, o app roda num container. O Nginx do servidor cuida do HTTPS e pede usuário e senha. O HTTPS é obrigatório: sem ele, o navegador bloqueia o microfone do afinador. "Minhas progressões" ficam num volume do Docker, fora do repositório, então o `git pull` não mexe nelas. O histórico e as preferências ficam no navegador, separados do app local.
+Na web, o app roda num container. O Nginx do servidor cuida do HTTPS e pede usuário e senha. O HTTPS é obrigatório: sem ele, o navegador bloqueia o microfone do afinador. "Minhas progressões" e o Repertório (músicas, gravações e faixas) ficam num volume do Docker, fora do repositório, então o `git pull` não mexe nelas. O histórico e as preferências ficam no navegador, separados do app local.
 
 ### Primeira vez
 
@@ -180,6 +258,12 @@ Na web, o app roda num container. O Nginx do servidor cuida do HTTPS e pede usu�
 4. **Senha**: `sudo apt install apache2-utils && sudo htpasswd -cB /etc/nginx/.htpasswd-guitarra seu@email.com`. O usuário pode ser o e-mail ou um nome, e a senha pode ser curta, como 4 números.
 5. **Nginx**: siga os passos no topo de [deploy/nginx-guitarra.conf](deploy/nginx-guitarra.conf). Você copia o arquivo, roda `nginx -t`, recarrega e depois roda `certbot --nginx`.
 
+### Separador de faixas no VPS
+
+O `docker compose up -d --build` também sobe o serviço `separador`, sem porta aberta para a internet. Antes, confira a memória com `free -g`: ele precisa de uns 4 GB livres enquanto separa (o limite é 5 GB; mude com `SEPARADOR_MEMORIA=4g` no `.env`). O primeiro build baixa o PyTorch e o modelo, então demora mais. Para não usar a separação, `docker compose stop separador`: o resto do app continua igual.
+
+Para enviar gravações de até 60 MB, o Nginx precisa do bloco `location /api/repertorio/` que está em [deploy/nginx-guitarra.conf](deploy/nginx-guitarra.conf). Se você já tinha copiado o arquivo antes, copie de novo e recarregue o Nginx.
+
 ### Atualizar
 
 Aqui: `git commit` e `git push`. No VPS:
@@ -188,7 +272,7 @@ Aqui: `git commit` e `git push`. No VPS:
 cd guitarra && ./scripts/deploy.sh
 ```
 
-O script faz o `git pull`, refaz o container, limpa as imagens antigas e confere se o app subiu. Para ver os logs: `docker compose logs -f guitarra`.
+O script faz o `git pull`, refaz o container, limpa as imagens antigas e confere se o app subiu. Para ver os logs: `docker compose logs -f guitarra` (ou `separador`).
 
 ## Stack
 
@@ -197,6 +281,7 @@ Vite, React 19, TypeScript, Tailwind CSS 4 e shadcn/ui. O áudio é todo feito c
 - **Detecção de nota**: método McLeod, pela biblioteca [pitchy](https://github.com/ianprime0509/pitchy).
 - **Metrônomo**: agendamento antecipado (*lookahead*), com o relógio rodando num Web Worker.
 - **Sons de corda**: síntese Karplus-Strong, passando por ressonâncias de corpo, estéreo por corda e um pouco de sala (reverb por convolução, em `lib/audio/body.ts`).
+- **Repertório**: a gravação toca no mesmo relógio de áudio da tab. Velocidade e tom vêm do [SoundTouch](https://github.com/cutterbl/SoundTouchJS) (AudioWorklet), a importação de Guitar Pro do [alphaTab](https://alphatab.net) e a separação de faixas do [Demucs](https://github.com/facebookresearch/demucs).
 
 As preferências ficam no `localStorage` (zustand).
 
@@ -208,6 +293,9 @@ src/
   features/progressions/   trilhas (uma por arquivo em trilhas/), PDF, levadas, editor, player
   stores/                  preferências e histórico de prática (localStorage)
   features/chords/         modelo, gerador e catálogo de acordes
+  features/repertorio/     modelo da tab, folha (view/), editor, player e áudio, importadores
+  server/repertorio-api.ts API das músicas, gravações e faixas (dados/repertorio/)
+  separador/               serviço de separação de faixas (Python + Demucs, Docker)
   server/dados-api.ts      API que grava "Minhas progressões" (usada local e no VPS)
   server/dados-plugin.ts   liga essa API ao Vite (app local, dados/minhas-progressoes.json)
   server/app.ts, prod.ts   servidor de produção (Docker)
