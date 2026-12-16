@@ -6,7 +6,7 @@ import { join } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
 import { sameHost } from "./dados-api.ts"
-import { createRepertorioHandler, sniffAudio } from "./repertorio-api.ts"
+import { createRepertorioHandler, sniffAudio, sniffScore } from "./repertorio-api.ts"
 
 let dir: string
 let server: Server
@@ -44,6 +44,7 @@ const song = {
 }
 
 const MP3 = Buffer.concat([Buffer.from("ID3"), Buffer.alloc(200, 7)])
+const GP5 = Buffer.concat([Buffer.from("\x18FICHIER GUITAR PRO v5.00", "latin1"), Buffer.alloc(300, 3)])
 
 beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), "guitarra-rep-"))
@@ -175,10 +176,32 @@ describe("API do repertório", () => {
     await expect(stat(join(dir, "repertorio/audio/riff-teste/faixas"))).rejects.toThrow()
   })
 
+  it("guarda o arquivo do Guitar Pro para trocar de pista depois", async () => {
+    expect((await call("/api/repertorio/outra/fonte", { method: "PUT", body: GP5 })).status).toBe(404)
+    expect((await call("/api/repertorio/riff-teste/fonte")).status).toBe(404)
+    const bad = await call("/api/repertorio/riff-teste/fonte", { method: "PUT", body: Buffer.from("<html>oi</html>") })
+    expect(bad.status).toBe(415)
+    expect((await call("/api/repertorio/riff-teste/fonte", { method: "PUT", body: GP5 })).status).toBe(200)
+    const back = await call("/api/repertorio/riff-teste/fonte")
+    expect(back.status).toBe(200)
+    expect(back.body.equals(GP5)).toBe(true)
+    // apagar só a gravação não leva junto o arquivo da tab
+    await call("/api/repertorio/riff-teste/audio", { method: "DELETE" })
+    expect((await call("/api/repertorio/riff-teste/fonte")).status).toBe(200)
+    await call("/api/repertorio/riff-teste/audio", { method: "PUT", body: MP3 })
+  })
+
+  it("aceita a origem da tab no JSON e recusa uma origem inválida", async () => {
+    const source = { kind: "gp", name: "musica.gp5", track: 1, trackName: "Guitarra 2", from: 1, to: 1 }
+    expect(json(await put("/api/repertorio/riff-teste", { ...song, source })).source).toEqual(source)
+    expect((await put("/api/repertorio/riff-teste", { ...song, source: { ...source, to: 0 } })).status).toBe(400)
+  })
+
   it("apaga a música junto com os áudios", async () => {
     expect((await call("/api/repertorio/riff-teste", { method: "DELETE" })).status).toBe(200)
     expect((await call("/api/repertorio/riff-teste")).status).toBe(404)
     await expect(readFile(join(dir, "repertorio/audio/riff-teste/original.mp3"))).rejects.toThrow()
+    await expect(readFile(join(dir, "repertorio/fontes/riff-teste"))).rejects.toThrow()
   })
 })
 
@@ -209,5 +232,15 @@ describe("sniffAudio", () => {
     expect(sniffAudio(Buffer.from("fLaC"))).toBe("flac")
     expect(sniffAudio(Buffer.from("\0\0\0\x20ftypM4A "))).toBe("m4a")
     expect(sniffAudio(Buffer.from("<html>"))).toBeNull()
+  })
+})
+
+describe("sniffScore", () => {
+  it("reconhece arquivos de tablatura pelos bytes", () => {
+    expect(sniffScore(GP5)).toBe(true)
+    expect(sniffScore(Buffer.from("BCFZ...."))).toBe(true)
+    expect(sniffScore(Buffer.from("PK\x03\x04...."))).toBe(true)
+    expect(sniffScore(Buffer.from('\uFEFF<?xml version="1.0"?><score-partwise>'))).toBe(true)
+    expect(sniffScore(Buffer.from("ID3abc"))).toBe(false)
   })
 })

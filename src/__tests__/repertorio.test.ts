@@ -22,6 +22,7 @@ import {
   measureState,
   newSong,
   noteNameAt,
+  remapSync,
   restsFor,
   sectionsOf,
   STEMS,
@@ -342,5 +343,31 @@ describe("diagramação", () => {
     for (const r of rows.slice(0, -1)) expect(r.width).toBeLessThanOrEqual(900 + 1)
     // tempos em ordem dentro do compasso
     for (const m of rows[0].measures) for (let k = 1; k < m.beats.length; k++) expect(m.beats[k].x).toBeGreaterThan(m.beats[k - 1].x)
+  })
+})
+
+describe("trocar pista ou trecho", () => {
+  it("a sincronia acompanha o compasso de origem", () => {
+    const sync = [
+      { m: 0, t: 1 },
+      { m: 4, t: 9 },
+      { m: 8, t: 17 },
+    ]
+    expect(remapSync(sync, 0, 10)).toEqual(sync)
+    // trecho novo começa 4 compassos depois: o compasso 4 vira o 0
+    expect(remapSync(sync, 4, 10)).toEqual([
+      { m: 0, t: 9 },
+      { m: 4, t: 17 },
+    ])
+    expect(remapSync(sync, 0, 5)).toEqual([sync[0], sync[1]])
+    expect(remapSync(sync, 20, 5)).toBeUndefined()
+    expect(remapSync(undefined, 0, 5)).toBeUndefined()
+  })
+
+  it("guarda de onde veio a tab e valida", () => {
+    const source = { kind: "gp" as const, name: "musica.gp5", track: 2, trackName: "Guitarra 2", from: 3, to: 10 }
+    expect(parseSong(song([q4()], { source })).source).toEqual(source)
+    expect(() => parseSong(song([q4()], { source: { ...source, to: 2 } }))).toThrow()
+    expect(parseSong(song([q4()])).source).toBeUndefined()
   })
 })

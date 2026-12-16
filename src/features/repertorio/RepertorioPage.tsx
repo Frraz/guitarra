@@ -4,11 +4,14 @@ import {
   AudioLinesIcon,
   FileDownIcon,
   LoaderCircleIcon,
+  MoreHorizontalIcon,
+  PencilIcon,
   PlusIcon,
   RotateCwIcon,
   SearchIcon,
   SplitIcon,
   MonitorPlayIcon,
+  Trash2Icon,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -16,16 +19,18 @@ import { EmptyState, Page, PageHeader } from "@/components/layout/Page"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Segmented } from "@/components/ui/segmented"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
 
-import { loadRepertorio, saveSong, useRepertorio } from "./api"
+import { loadRepertorio, saveSong, uploadSource, useRepertorio } from "./api"
 import { ImportDialog, type ImportResult } from "./import/ImportDialog"
 import { newSong, type SongSummary, type TimeSig } from "./model"
 import { useRepPrefs } from "./prefs"
+import { DeleteSongDialog } from "./SongActions"
 import { TUNINGS, tuningMidi } from "./tunings"
 
 const TIME_SIGS: { value: string; ts: TimeSig }[] = [
@@ -64,7 +69,17 @@ export function RepertorioPage() {
       ts: r.meta.ts,
       measures: r.measures,
     })
-    const saved = await saveSong(song)
+    if (r.file) song.source = r.file.source
+    let saved = await saveSong(song)
+    if (r.file) {
+      // guarda o arquivo para trocar de pista depois sem importar de novo
+      try {
+        await uploadSource(saved.id, r.file.bytes)
+      } catch {
+        saved = await saveSong({ ...saved, source: undefined })
+        toast("Não deu para guardar o arquivo original; para trocar de pista depois, será preciso escolhê-lo de novo.")
+      }
+    }
     r.warnings.forEach((w) => toast(w))
     setImporting(false)
     navigate(`/repertorio/${saved.id}/editar`)
@@ -166,11 +181,12 @@ export function RepertorioPage() {
 
 function SongRow({ song }: { song: SongSummary }) {
   const lastPlayed = useRepPrefs((s) => s.songs[song.id]?.lastPlayed)
+  const [deleting, setDeleting] = useState(false)
   return (
-    <li>
+    <li className="flex items-center transition-colors has-[a:hover]:bg-surface-3/60">
       <Link
         to={`/repertorio/${song.id}`}
-        className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-2 px-5 py-4 transition-colors outline-none hover:bg-surface-3/60 focus-visible:bg-surface-3/70 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_auto]"
+        className="group grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-2 py-4 pr-2 pl-5 outline-none focus-visible:bg-surface-3/70 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_auto]"
       >
         <div className="min-w-0">
           <p className="truncate font-display text-2xl leading-tight font-bold group-hover:text-primary">{song.title}</p>
@@ -195,6 +211,27 @@ function SongRow({ song }: { song: SongSummary }) {
           </span>
         </div>
       </Link>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon" aria-label={`Ações para ${song.title}`} className="mr-3 shrink-0 text-muted-foreground">
+            <MoreHorizontalIcon />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-48">
+          <DropdownMenuItem asChild>
+            <Link to={`/repertorio/${song.id}/editar`}>
+              <PencilIcon />
+              Editar tablatura
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(true)}>
+            <Trash2Icon />
+            Apagar música
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <DeleteSongDialog song={song} open={deleting} onClose={() => setDeleting(false)} />
     </li>
   )
 }

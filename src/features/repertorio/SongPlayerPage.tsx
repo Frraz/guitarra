@@ -1,6 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Link, useParams } from "react-router"
-import { Maximize2Icon, PencilIcon, RepeatIcon, RotateCwIcon, SkipBackIcon, XIcon } from "lucide-react"
+import { Link, useNavigate, useParams } from "react-router"
+import {
+  ArrowLeftRightIcon,
+  LoaderCircleIcon,
+  Maximize2Icon,
+  MoreHorizontalIcon,
+  PencilIcon,
+  RepeatIcon,
+  RotateCwIcon,
+  SkipBackIcon,
+  Trash2Icon,
+  XIcon,
+} from "lucide-react"
 import { toast } from "sonner"
 
 import { Chip, Page, Panel } from "@/components/layout/Page"
@@ -9,6 +20,13 @@ import { PlayerHeader, StudioGrid } from "@/components/practice/PlayerLayout"
 import { FocusStage, PlayButton } from "@/components/practice/Transport"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Kbd } from "@/components/ui/kbd"
 import { Segmented } from "@/components/ui/segmented"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -21,6 +39,7 @@ import { fetchSong, saveSong } from "./api"
 import { formatTime, useSongAudio } from "./audio/load"
 import { buildTimeline, measureAtQ, noteNameAt, sectionsOf, type Song } from "./model"
 import { AudioPanel, MixerPanel, SpeedPitchPanel } from "./player/PlayerPanels"
+import { DeleteSongDialog, useTrackSwitch } from "./SongActions"
 import { useSongPlayer } from "./player/use-song-player"
 import type { YTPlayer } from "./player/youtube"
 import { useRepPrefs, useSongPrefs, type SongPrefs } from "./prefs"
@@ -32,6 +51,8 @@ export function SongPlayerPage() {
   const [song, setSong] = useState<Song | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
+  // trocar a pista recria o player (posição, loop e linha do tempo mudam)
+  const [round, setRound] = useState(0)
   useEffect(() => {
     let cancelled = false
     fetchSong(id)
@@ -71,10 +92,31 @@ export function SongPlayerPage() {
         <div className="h-[28rem] animate-pulse rounded-xl bg-paper/10" />
       </Page>
     )
-  return <SongPlayer key={song.id} song={song} setSong={setSong} />
+  return (
+    <SongPlayer
+      key={`${song.id}:${round}`}
+      song={song}
+      setSong={setSong}
+      onReplaced={(s) => {
+        setSong(s)
+        setRound((n) => n + 1)
+      }}
+    />
+  )
 }
 
-function SongPlayer({ song, setSong }: { song: Song; setSong: (s: Song) => void }) {
+function SongPlayer({
+  song,
+  setSong,
+  onReplaced,
+}: {
+  song: Song
+  setSong: (s: Song) => void
+  onReplaced: (s: Song) => void
+}) {
+  const navigate = useNavigate()
+  const [deleting, setDeleting] = useState(false)
+  const trackSwitch = useTrackSwitch(song, onReplaced)
   const stored = useSongPrefs(song.id)
   const storedSynth = useRepPrefs((s) => s.songs[song.id]?.synthOn)
   // com gravação, a guitarra da tab começa calada (a gravação já tem guitarra)
@@ -246,12 +288,44 @@ function SongPlayer({ song, setSong }: { song: Song; setSong: (s: Song) => void 
           </>
         }
         actions={
-          <Button variant="outline" size="lg" asChild>
-            <Link to={`/repertorio/${song.id}/editar`}>
-              <PencilIcon data-icon="inline-start" />
-              Editar tablatura
-            </Link>
-          </Button>
+          <>
+            <Button variant="outline" size="lg" asChild>
+              <Link to={`/repertorio/${song.id}/editar`}>
+                <PencilIcon data-icon="inline-start" />
+                Editar tablatura
+              </Link>
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="icon-lg" aria-label="Mais ações da música">
+                  {trackSwitch.opening ? <LoaderCircleIcon className="animate-spin" /> : <MoreHorizontalIcon />}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-60">
+                <DropdownMenuItem disabled={trackSwitch.opening} onSelect={() => void trackSwitch.start()}>
+                  <ArrowLeftRightIcon />
+                  <span className="flex flex-col">
+                    Trocar pista ou trecho
+                    {song.source && (
+                      <span className="text-xs text-muted-foreground">Agora: {song.source.trackName}</span>
+                    )}
+                  </span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(true)}>
+                  <Trash2Icon />
+                  Apagar música
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            {trackSwitch.dialog}
+            <DeleteSongDialog
+              song={song}
+              open={deleting}
+              onClose={() => setDeleting(false)}
+              onDeleted={() => navigate("/repertorio")}
+            />
+          </>
         }
       />
 

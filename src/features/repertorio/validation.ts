@@ -5,7 +5,7 @@
  * (server/repertorio-api.ts), inclusive no container, onde só este arquivo é
  * copiado. As listas abaixo repetem as de model.ts (um teste confere).
  */
-import type { AudioSource, Beat, Measure, Note, Song, SyncPoint, TimeSig } from "./model.ts"
+import type { AudioSource, Beat, Measure, Note, Song, SongSource, SyncPoint, TimeSig } from "./model.ts"
 
 export const SONG_LIMITS = {
   title: 120,
@@ -173,6 +173,21 @@ function syncPoints(v: unknown, measures: number): SyncPoint[] | undefined {
   return points.length ? points : undefined
 }
 
+function songSource(v: unknown): SongSource | undefined {
+  if (v === undefined) return undefined
+  if (!isObject(v) || v.kind !== "gp") fail("Origem da tablatura inválida.")
+  if (!isInt(v.track, 0, 255)) fail("Pista inválida.")
+  if (!isInt(v.from, 1, 100_000) || !isInt(v.to, v.from, 100_000)) fail("Trecho importado inválido.")
+  return {
+    kind: "gp",
+    name: optText(v.name, 200, "Nome do arquivo") ?? "tablatura.gp",
+    track: v.track,
+    trackName: optText(v.trackName, SONG_LIMITS.text, "Nome da pista") ?? `Pista ${v.track + 1}`,
+    from: v.from,
+    to: v.to,
+  }
+}
+
 function isoDate(v: unknown, field: string): string {
   if (typeof v !== "string" || Number.isNaN(Date.parse(v))) fail(`${field} inválida.`)
   return v
@@ -210,5 +225,7 @@ export function parseSong(raw: unknown): Song {
   if (a) song.audio = a
   const sync = syncPoints(raw.sync, measures.length)
   if (sync) song.sync = sync
+  const source = songSource(raw.source)
+  if (source) song.source = source
   return song
 }

@@ -12,6 +12,8 @@
  *   DELETE /api/repertorio/:id/audio          → apaga a gravação e as faixas
  *   GET    /api/repertorio/:id/faixas/:stem   → faixa separada (mp3)
  *   POST   /api/repertorio/:id/separar        → pede a separação ao serviço "separador"
+ *   GET    /api/repertorio/:id/fonte          → arquivo do Guitar Pro de onde a tab foi importada
+ *   PUT    /api/repertorio/:id/fonte          → guarda esse arquivo (para trocar de pista depois)
  *   GET    /api/repertorio/:id/separar        → andamento da separação
  *
  * Pastas (dentro de `dir`):
@@ -19,6 +21,7 @@
  *   audio/<id>/original.<ext>
  *   audio/<id>/faixas/<stem>.mp3
  *   audio/<id>/separacao.json   (escrito pelo separador)
+ *   fontes/<id>                 (arquivo do Guitar Pro/MusicXML original)
  */
 import { createReadStream, createWriteStream } from "node:fs"
 import { mkdir, readdir, readFile, rename, rm, stat, unlink, writeFile } from "node:fs/promises"
@@ -33,6 +36,7 @@ import { sendJson, type OriginCheck } from "./dados-api.ts"
 export const REPERTORIO_ROUTE = "/api/repertorio"
 const MAX_JSON = 4 * 1024 * 1024
 export const MAX_AUDIO = 60 * 1024 * 1024
+export const MAX_FONTE = 20 * 1024 * 1024
 
 const AUDIO_MIME: Record<string, string> = {
   mp3: "audio/mpeg",
@@ -55,6 +59,16 @@ export function sniffAudio(head: Buffer): string | null {
   if (ascii(4, 8) === "ftyp") return "m4a"
   if (head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3) return "webm"
   return null
+}
+
+/** Arquivo de tablatura: Guitar Pro 3–5, GPX, GP 7+ / MXL (zip) ou MusicXML. */
+export function sniffScore(head: Buffer): boolean {
+  const ascii = (from: number, to: number) => head.subarray(from, to).toString("latin1")
+  if (ascii(1, 15) === "FICHIER GUITAR") return true // .gp3 .gp4 .gp5 (e GUITARE, do 1 e 2)
+  if (ascii(0, 4) === "BCFZ" || ascii(0, 4) === "BCFS") return true // .gpx
+  if (ascii(0, 4) === "PK\x03\x04") return true // .gp (7+) e .mxl
+  const text = head.toString("utf8").replace(/^\uFEFF/, "").trimStart()
+  return text.startsWith("<?xml") || text.startsWith("<score-partwise") || text.startsWith("<score-timewise")
 }
 
 function readJsonBody(req: IncomingMessage): Promise<string> {
@@ -147,6 +161,7 @@ export function createRepertorioHandler({
   const audioDir = (id: string) => join(dir, "audio", id)
   const stemsDir = (id: string) => join(audioDir(id), "faixas")
   const statusPath = (id: string) => join(audioDir(id), "separacao.json")
+  const sourcePath = (id: string) => join(dir, "fontes", id)
 
   async function originalAudio(id: string): Promise<{ path: string; ext: string } | null> {
     const files = await readdir(audioDir(id)).catch(() => [] as string[])
@@ -225,6 +240,29 @@ export function createRepertorioHandler({
     } finally {
       await rm(tmp, { force: true })
     }
+  }
+
+  async function receiveSource(id: string, req: IncomingMessage) {
+    const tooBig = () => Object.assign(new Error(`Arquivo grande demais (máximo ${MAX_FONTE / 1024 / 1024} MB).`), { status: 413 })
+    if (Number(req.headers["content-length"] ?? 0) > MAX_FONTE) throw tooBig()
+    const chunks: Buffer[] = []
+    let size = 0
+    for await (const chunk of req as AsyncIterable<Buffer>) {
+      size += chunk.length
+      if (size > MAX_FONTE) {
+        req.destroy()
+        throw tooBig()
+      }
+      chunks.push(chunk)
+    }
+    const data = Buffer.concat(chunks)
+    if (!sniffScore(data.subarray(0, 64)))
+      throw Object.assign(new Error("Não parece um arquivo do Guitar Pro nem MusicXML."), { status: 415 })
+    await mkdir(join(dir, "fontes"), { recursive: true })
+    const tmp = `${sourcePath(id)}.${process.pid}.tmp`
+    await writeFile(tmp, data)
+    await rename(tmp, sourcePath(id))
+    return { size }
   }
 
   async function separationStatus(id: string): Promise<SeparadorStatus> {
@@ -323,9 +361,22 @@ export function createRepertorioHandler({
         if (method === "DELETE") {
           await rm(songPath(id), { force: true })
           await rm(audioDir(id), { recursive: true, force: true })
+          await rm(sourcePath(id), { force: true })
           return sendJson(res, 200, { ok: true })
         }
         return methodNotAllowed(res, "GET, PUT, DELETE")
+      }
+
+      if (sub === "fonte" && !extra) {
+        if (method === "GET" || method === "HEAD") {
+          if (!(await exists(sourcePath(id)))) return sendJson(res, 404, { erro: "O arquivo original desta música não foi guardado." })
+          return await sendFile(req, res, sourcePath(id), "application/octet-stream")
+        }
+        if (method === "PUT") {
+          if (!(await exists(songPath(id)))) return sendJson(res, 404, { erro: "Salve a música antes de enviar o arquivo." })
+          return sendJson(res, 200, await receiveSource(id, req))
+        }
+        return methodNotAllowed(res, "GET, PUT")
       }
 
       if (sub === "audio" && !extra) {

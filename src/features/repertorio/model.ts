@@ -104,6 +104,21 @@ export type AudioSource =
     }
   | { kind: "youtube"; videoId: string }
 
+/**
+ * De onde veio a tablatura, quando foi importada de um arquivo do Guitar Pro.
+ * O arquivo fica guardado no servidor para trocar de pista ou de trecho depois
+ * sem importar de novo. Compassos contados a partir de 1, como na tela.
+ */
+export type SongSource = {
+  kind: "gp"
+  /** nome original do arquivo (para mostrar) */
+  name: string
+  track: number
+  trackName: string
+  from: number
+  to: number
+}
+
 /** Ponto de sincronia: o compasso `m` começa no segundo `t` da gravação. */
 export type SyncPoint = { m: number; t: number }
 
@@ -123,6 +138,7 @@ export type Song = {
   audio?: AudioSource
   /** sincronia tab ↔ gravação; vazio = a tab segue só o BPM */
   sync?: SyncPoint[]
+  source?: SongSource
   createdAt: string
   updatedAt: string
 }
@@ -138,6 +154,16 @@ export type SongSummary = {
   audio?: "file" | "youtube"
   stems: boolean
   updatedAt: string
+}
+
+/**
+ * Sincronia depois de trocar o trecho importado: os pontos acompanham o
+ * compasso de origem (começar 4 compassos depois desloca tudo 4 para trás).
+ */
+export function remapSync(sync: SyncPoint[] | undefined, shift: number, measures: number): SyncPoint[] | undefined {
+  if (!sync) return undefined
+  const out = sync.map((p) => ({ m: p.m - shift, t: p.t })).filter((p) => p.m >= 0 && p.m <= measures)
+  return out.length ? out : undefined
 }
 
 export const STANDARD_TUNING = [40, 45, 50, 55, 59, 64]
@@ -420,6 +446,7 @@ export function newSong(partial: Partial<Song> & { title: string }): Song {
     notes: partial.notes,
     audio: partial.audio,
     sync: partial.sync,
+    source: partial.source,
     createdAt: partial.createdAt ?? now,
     updatedAt: partial.updatedAt ?? now,
   }

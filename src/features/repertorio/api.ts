@@ -101,3 +101,27 @@ export function separationStatus(id: string) {
 export function requestSeparation(id: string) {
   return request<SeparationStatus>(`${API}/${encodeURIComponent(id)}/separar`, { method: "POST" })
 }
+
+const sourceUrl = (id: string) => `${API}/${encodeURIComponent(id)}/fonte`
+
+/** Guarda o arquivo do Guitar Pro de onde a tab veio (para trocar de pista depois). */
+export async function uploadSource(id: string, bytes: Uint8Array) {
+  await request(sourceUrl(id), {
+    method: "PUT",
+    body: new Blob([bytes as Uint8Array<ArrayBuffer>]),
+    headers: { "Content-Type": "application/octet-stream" },
+  })
+}
+
+/** O arquivo guardado, ou null se esta música não tem (importada antes de guardar o arquivo). */
+export async function fetchSource(id: string): Promise<Uint8Array | null> {
+  let res: Response
+  try {
+    res = await fetch(sourceUrl(id))
+  } catch {
+    throw new Error("O servidor do app não respondeu. Confira a conexão e tente de novo.")
+  }
+  if (res.status === 404) return null
+  if (!res.ok) throw new Error(`Erro ${res.status} ao buscar o arquivo original.`)
+  return new Uint8Array(await res.arrayBuffer())
+}

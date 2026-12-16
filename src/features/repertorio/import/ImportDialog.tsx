@@ -9,7 +9,7 @@ import { Segmented } from "@/components/ui/segmented"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
 
-import type { Measure, Song } from "../model"
+import type { Measure, Song, SongSource } from "../model"
 import { tuningName } from "../tunings"
 import { parseAsciiTab, tuningFromLabels } from "./ascii"
 import { convertTrack, readScoreFile, type LoadedScore } from "./guitarpro"
@@ -18,6 +18,30 @@ export type ImportResult = {
   measures: Measure[]
   meta: Partial<Pick<Song, "title" | "artist" | "tuning" | "capo" | "bpm" | "ts">>
   warnings: string[]
+  /** arquivo do Guitar Pro e o que foi escolhido nele (só na importação por arquivo) */
+  file?: { bytes: Uint8Array; source: SongSource }
+}
+
+/** Para trocar a pista: o arquivo guardado (ou nenhum) e a escolha atual. */
+export type ImportPreset = {
+  loaded: LoadedScore | null
+  bytes: Uint8Array | null
+  fileName: string
+  track: number
+  from: number
+  to: number
+}
+
+const TITLES = { nova: "Importar tablatura", trecho: "Importar um trecho", pista: "Trocar pista ou trecho" }
+const DESCRIPTIONS = {
+  nova: "Traga a música inteira ou só a parte que interessa. Depois é só editar do seu jeito.",
+  trecho: "Os compassos entram depois do compasso selecionado no editor.",
+}
+const CONFIRM = { nova: "Importar e editar", trecho: "Inserir trecho", pista: "Trocar tablatura" }
+
+function sourceOf(loaded: LoadedScore, fileName: string, track: number, from: number, to: number): SongSource {
+  const name = loaded.tracks.find((t) => t.index === track)?.name ?? `Pista ${track + 1}`
+  return { kind: "gp", name: fileName.slice(0, 200), track, trackName: name.slice(0, 60), from, to }
 }
 
 const ACCEPT = ".gp,.gp3,.gp4,.gp5,.gpx,.xml,.musicxml"
@@ -33,21 +57,25 @@ export function ImportDialog({
   onClose,
   onImport,
   purpose,
+  preset,
 }: {
   open: boolean
   onClose: () => void
   onImport: (result: ImportResult) => void | Promise<void>
-  /** "nova" = cria uma música; "trecho" = entra na música aberta */
-  purpose: "nova" | "trecho"
+  /** "nova" = cria uma música; "trecho" = entra na música aberta; "pista" = troca a tab da música aberta */
+  purpose: "nova" | "trecho" | "pista"
+  /** só com purpose "pista" (o componente é montado de novo a cada abertura) */
+  preset?: ImportPreset
 }) {
   const [mode, setMode] = useState<"arquivo" | "texto">("arquivo")
-  const [loaded, setLoaded] = useState<LoadedScore | null>(null)
-  const [fileName, setFileName] = useState("")
+  const [loaded, setLoaded] = useState<LoadedScore | null>(preset?.loaded ?? null)
+  const [bytes, setBytes] = useState<Uint8Array | null>(preset?.bytes ?? null)
+  const [fileName, setFileName] = useState(preset?.fileName ?? "")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [track, setTrack] = useState(0)
-  const [from, setFrom] = useState(1)
-  const [to, setTo] = useState(1)
+  const [track, setTrack] = useState(preset?.track ?? 0)
+  const [from, setFrom] = useState(preset?.from ?? 1)
+  const [to, setTo] = useState(preset?.to ?? 1)
   const [text, setText] = useState("")
   const [busy, setBusy] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -57,6 +85,7 @@ export function ImportDialog({
 
   const reset = () => {
     setLoaded(null)
+    setBytes(null)
     setFileName("")
     setError(null)
     setText("")
@@ -68,15 +97,18 @@ export function ImportDialog({
     setLoading(true)
     setFileName(file.name)
     try {
-      const result = await readScoreFile(new Uint8Array(await file.arrayBuffer()))
+      const data = new Uint8Array(await file.arrayBuffer())
+      const result = await readScoreFile(data)
       const usable = result.tracks.find((t) => t.usable)
       if (!usable) throw new Error("O arquivo não tem nenhuma pista de guitarra de 6 cordas.")
       setLoaded(result)
+      setBytes(data)
       setTrack(usable.index)
       setFrom(1)
       setTo(result.bars)
     } catch (e) {
       setLoaded(null)
+      setBytes(null)
       setError((e as Error).message)
     } finally {
       setLoading(false)
@@ -109,6 +141,7 @@ export function ImportDialog({
             ts: r.ts,
           },
           warnings: r.warnings,
+          file: bytes ? { bytes, source: sourceOf(loaded, fileName, track, from, to) } : undefined,
         })
       } else if (ascii) {
         const tuning = ascii.labels ? tuningFromLabels(ascii.labels) : null
@@ -138,28 +171,30 @@ export function ImportDialog({
     >
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle className="font-display text-3xl font-bold">
-            {purpose === "nova" ? "Importar tablatura" : "Importar um trecho"}
-          </DialogTitle>
+          <DialogTitle className="font-display text-3xl font-bold">{TITLES[purpose]}</DialogTitle>
           <DialogDescription>
-            {purpose === "nova"
-              ? "Traga a música inteira ou só a parte que interessa. Depois é só editar do seu jeito."
-              : "Os compassos entram depois do compasso selecionado no editor."}
+            {purpose === "pista"
+              ? preset?.loaded
+                ? "Escolha outra guitarra do mesmo arquivo, ou outro trecho. A gravação, a sincronia e as suas preferências continuam."
+                : "Esta música foi importada antes de o app guardar o arquivo original. Escolha o mesmo arquivo mais uma vez: daqui em diante ele fica guardado e a troca é direta."
+              : DESCRIPTIONS[purpose]}
           </DialogDescription>
         </DialogHeader>
 
-        <Segmented
-          value={mode}
-          onValueChange={(v) => {
-            setMode(v as "arquivo" | "texto")
-            setError(null)
-          }}
-          aria-label="De onde vem a tablatura"
-          options={[
-            { value: "arquivo", label: "Arquivo Guitar Pro" },
-            { value: "texto", label: "Colar texto" },
-          ]}
-        />
+        {purpose !== "pista" && (
+          <Segmented
+            value={mode}
+            onValueChange={(v) => {
+              setMode(v as "arquivo" | "texto")
+              setError(null)
+            }}
+            aria-label="De onde vem a tablatura"
+            options={[
+              { value: "arquivo", label: "Arquivo Guitar Pro" },
+              { value: "texto", label: "Colar texto" },
+            ]}
+          />
+        )}
 
         {mode === "arquivo" ? (
           <div className="flex flex-col gap-5">
@@ -307,6 +342,13 @@ export function ImportDialog({
           </div>
         )}
 
+        {purpose === "pista" && loaded && (
+          <p className="flex items-start gap-2 rounded-lg border border-brass/40 bg-brass/10 px-3 py-2 text-sm">
+            <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-brass" aria-hidden />
+            A tablatura atual é substituída pela escolhida aqui. Edições que você fez nela à mão se perdem.
+          </p>
+        )}
+
         {error && (
           <p role="alert" className="flex items-start gap-2 text-sm text-destructive">
             <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -320,7 +362,7 @@ export function ImportDialog({
           </Button>
           <Button onClick={() => void confirm()} disabled={!canImport || busy}>
             {busy ? <LoaderCircleIcon className="animate-spin" data-icon="inline-start" /> : <UploadIcon data-icon="inline-start" />}
-            {purpose === "nova" ? "Importar e editar" : "Inserir trecho"}
+            {CONFIRM[purpose]}
           </Button>
         </DialogFooter>
       </DialogContent>
