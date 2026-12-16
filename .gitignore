@@ -31,3 +31,6 @@ coverage
 
 # Configurações locais do Claude Code
 .claude/settings.local.json
+
+# Gravações e faixas do Repertório (grandes; as músicas em JSON continuam junto com os outros dados)
+dados/repertorio/audio/

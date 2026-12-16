@@ -3,6 +3,7 @@
  * e a API de "Minhas progressões". Sem dependências, só node:http.
  *
  * - /api/progressoes → server/dados-api.ts
+ * - /api/repertorio  → server/repertorio-api.ts
  * - /healthz         → 200 "ok" (healthcheck do Docker)
  * - arquivos de dist/; /assets/* com cache longo (o nome muda a cada build)
  * - rotas do app (/solo, /progressoes/…) → index.html, quem resolve é o React Router
@@ -13,6 +14,7 @@ import type { IncomingMessage, RequestListener, ServerResponse } from "node:http
 import { extname, join, resolve, sep } from "node:path"
 
 import { createDadosHandler, sameHost } from "./dados-api.ts"
+import { createRepertorioHandler } from "./repertorio-api.ts"
 
 const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -42,9 +44,20 @@ async function fileAt(path: string) {
   }
 }
 
-export function createApp({ distDir, dadosFile }: { distDir: string; dadosFile: string }): RequestListener {
+export function createApp({
+  distDir,
+  dadosFile,
+  repertorioDir,
+  separadorUrl,
+}: {
+  distDir: string
+  dadosFile: string
+  repertorioDir: string
+  separadorUrl?: string
+}): RequestListener {
   const root = resolve(distDir)
   const api = createDadosHandler({ file: dadosFile, isAllowedOrigin: sameHost })
+  const repertorio = createRepertorioHandler({ dir: repertorioDir, isAllowedOrigin: sameHost, separadorUrl })
 
   async function serveStatic(req: IncomingMessage, res: ServerResponse) {
     if (req.method !== "GET" && req.method !== "HEAD") {
@@ -92,10 +105,12 @@ export function createApp({ distDir, dadosFile }: { distDir: string; dadosFile: 
     if (req.url === "/healthz") return sendText(res, 200, "ok")
 
     api(req, res, () => {
-      serveStatic(req, res).catch(() => {
-        if (!res.headersSent) sendText(res, 500, "Erro interno.")
-        else res.destroy()
-      })
+      repertorio(req, res, () => {
+        serveStatic(req, res).catch(() => {
+          if (!res.headersSent) sendText(res, 500, "Erro interno.")
+          else res.destroy()
+        })
+      }).catch(() => res.destroy())
     }).catch(() => res.destroy())
   }
 }

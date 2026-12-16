@@ -44,7 +44,7 @@ beforeAll(async () => {
   await writeFile(join(dir, "dist/index.html"), "<!doctype html><title>Guitarra</title>")
   await writeFile(join(dir, "dist/assets/app-abc.js"), "console.log(1)")
   await writeFile(join(dir, "segredo.txt"), "não pode vazar")
-  server = createServer(createApp({ distDir: join(dir, "dist"), dadosFile: join(dir, "dados/lista.json") }))
+  server = createServer(createApp({ distDir: join(dir, "dist"), dadosFile: join(dir, "dados/lista.json"), repertorioDir: join(dir, "dados/repertorio") }))
   await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok))
   port = (server.address() as AddressInfo).port
 })

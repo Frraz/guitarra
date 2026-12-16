@@ -2,7 +2,9 @@
  * Ponto de entrada do servidor de produção: `node server/prod.ts`.
  *
  *   PORT       porta (padrão 3000)
- *   DADOS_DIR  pasta do minhas-progressoes.json (padrão /data, o volume do Docker)
+ *   DADOS_DIR      pasta dos dados (padrão /data, o volume do Docker):
+ *                  minhas-progressoes.json e repertorio/
+ *   SEPARADOR_URL  serviço de separação de faixas (padrão http://separador:8000)
  */
 import { createServer } from "node:http"
 import { join, resolve } from "node:path"
@@ -16,6 +18,8 @@ const server = createServer(
   createApp({
     distDir: resolve(import.meta.dirname, "../dist"),
     dadosFile: join(dadosDir, "minhas-progressoes.json"),
+    repertorioDir: join(dadosDir, "repertorio"),
+    separadorUrl: process.env.SEPARADOR_URL ?? "http://separador:8000",
   }),
 )
 

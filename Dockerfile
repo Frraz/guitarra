@@ -15,8 +15,9 @@ FROM node:24-alpine
 WORKDIR /app
 ENV NODE_ENV=production PORT=3000 DADOS_DIR=/data
 COPY --from=build /app/dist ./dist
-COPY server/app.ts server/dados-api.ts server/prod.ts ./server/
+COPY server/app.ts server/dados-api.ts server/repertorio-api.ts server/prod.ts ./server/
 COPY src/features/progressions/validation.ts ./src/features/progressions/
+COPY src/features/repertorio/validation.ts ./src/features/repertorio/
 RUN mkdir -p /data && chown node:node /data
 USER node
 VOLUME /data
