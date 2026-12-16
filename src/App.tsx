@@ -97,6 +97,18 @@ export const router = createBrowserRouter([
           Component: (await import("@/features/chords/ChordsPage")).ChordsPage,
         }),
       },
+      {
+        path: "conta",
+        lazy: async () => ({
+          Component: (await import("@/features/conta/AccountPage")).AccountPage,
+        }),
+      },
+      {
+        path: "admin",
+        lazy: async () => ({
+          Component: (await import("@/features/conta/AdminPage")).AdminPage,
+        }),
+      },
       { path: "*", element: <Navigate to="/" replace /> },
     ],
   },

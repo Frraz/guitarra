@@ -35,5 +35,8 @@ coverage
 # Gravações e faixas do Repertório (grandes; as músicas em JSON continuam junto com os outros dados)
 dados/repertorio/audio/
 
+# Configuração do servidor (convite, senha de app do e-mail): nunca vai para o git
+.env
+
 # Python (separador)
 __pycache__/

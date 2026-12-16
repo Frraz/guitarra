@@ -11,6 +11,8 @@ import { localhostOnly, sameHost } from "./dados-api.ts"
 let dir: string
 let server: Server
 let port: number
+let sessao: string
+let contaId: string
 
 /** http.request cru: o fetch não deixa mandar Host/Origin nem caminhos com "..". */
 function call(
@@ -44,9 +46,17 @@ beforeAll(async () => {
   await writeFile(join(dir, "dist/index.html"), "<!doctype html><title>Guitarra</title>")
   await writeFile(join(dir, "dist/assets/app-abc.js"), "console.log(1)")
   await writeFile(join(dir, "segredo.txt"), "não pode vazar")
-  server = createServer(createApp({ distDir: join(dir, "dist"), dadosFile: join(dir, "dados/lista.json"), repertorioDir: join(dir, "dados/repertorio") }))
+  server = createServer(createApp({ distDir: join(dir, "dist"), dadosDir: join(dir, "dados"), convite: "abc" }))
   await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok))
   port = (server.address() as AddressInfo).port
+  // primeira conta (vira administradora); o cookie dela vai nas chamadas da API
+  const res = await call("/api/conta/criar", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ usuario: "dono", email: "dono@exemplo.com", senha: "1234", convite: "abc" }),
+  })
+  sessao = String((res.headers["set-cookie"] as string[])[0]).split(";")[0]
+  contaId = (JSON.parse(res.body) as { id: string }).id
 })
 
 afterAll(async () => {
@@ -98,8 +108,13 @@ describe("servidor de produção: arquivos", () => {
 })
 
 describe("servidor de produção: API de progressões", () => {
+  it("pede a sessão", async () => {
+    expect((await call("/api/progressoes")).status).toBe(401)
+    expect((await call("/api/repertorio")).status).toBe(401)
+  })
+
   it("começa com a lista vazia", async () => {
-    const res = await call("/api/progressoes")
+    const res = await call("/api/progressoes", { headers: { Cookie: sessao } })
     expect(res.status).toBe(200)
     expect(JSON.parse(res.body)).toEqual([])
   })
@@ -109,24 +124,26 @@ describe("servidor de produção: API de progressões", () => {
       Host: "guitarra.exemplo.com",
       Origin: "https://guitarra.exemplo.com",
       "Content-Type": "application/json",
+      Cookie: sessao,
     }
     const put = await call("/api/progressoes", { method: "PUT", headers, body: JSON.stringify([progression]) })
     expect(put.status).toBe(200)
-    expect(JSON.parse(await readFile(join(dir, "dados/lista.json"), "utf8"))).toEqual([progression])
-    expect(JSON.parse((await call("/api/progressoes")).body)).toEqual([progression])
+    const file = join(dir, "dados/usuarios", contaId, "minhas-progressoes.json")
+    expect(JSON.parse(await readFile(file, "utf8"))).toEqual([progression])
+    expect(JSON.parse((await call("/api/progressoes", { headers: { Cookie: sessao } })).body)).toEqual([progression])
   })
 
   it("recusa outra origem", async () => {
     const res = await call("/api/progressoes", {
       method: "PUT",
-      headers: { Host: "guitarra.exemplo.com", Origin: "https://outro.site", "Content-Type": "application/json" },
+      headers: { Host: "guitarra.exemplo.com", Origin: "https://outro.site", "Content-Type": "application/json", Cookie: sessao },
       body: "[]",
     })
     expect(res.status).toBe(403)
   })
 
   it("recusa JSON inválido e dados fora do formato", async () => {
-    const headers = { "Content-Type": "application/json" }
+    const headers = { "Content-Type": "application/json", Cookie: sessao }
     expect((await call("/api/progressoes", { method: "PUT", headers, body: "{" })).status).toBe(400)
     expect((await call("/api/progressoes", { method: "PUT", headers, body: '[{"id":1}]' })).status).toBe(400)
   })

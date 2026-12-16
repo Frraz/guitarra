@@ -1,8 +1,10 @@
 /**
- * Preferências do usuário, salvas no localStorage (persistem entre sessões).
+ * Preferências do usuário, salvas na conta (server: /api/conta/estado).
  */
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
+
+import { accountStorage } from "@/lib/account-storage"
 
 import { DEFAULT_A4 } from "@/lib/music/notes"
 import { DEFAULT_TUNING_ID } from "@/features/tuner/tunings"
@@ -156,6 +158,7 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: "guitarra:settings",
+      storage: accountStorage,
       // v3 adicionou practiceTuning, v4 a entrada de áudio e v5 tom, graus, treino e solo
       // (valores padrão entram sozinhos na mesclagem)
       version: 5,

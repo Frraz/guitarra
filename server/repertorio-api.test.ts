@@ -196,7 +196,7 @@ describe("API do repertório: separador desligado", () => {
     const p = (s.address() as AddressInfo).port
     const res = await fetch(`http://127.0.0.1:${p}/api/repertorio/riff-teste/separar`, { method: "POST" })
     expect(res.status).toBe(503)
-    expect(((await res.json()) as { erro: string }).erro).toContain("pnpm separador")
+    expect(((await res.json()) as { erro: string }).erro).toContain("docker compose up -d separador")
     await new Promise((ok) => s.close(ok))
   })
 })

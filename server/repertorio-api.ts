@@ -134,11 +134,14 @@ export function createRepertorioHandler({
   dir,
   isAllowedOrigin,
   separadorUrl,
+  separadorPrefix = "repertorio",
 }: {
   dir: string
   isAllowedOrigin: OriginCheck
   /** endereço do serviço de separação de faixas (Demucs) */
   separadorUrl?: string
+  /** caminho desta pasta visto pelo separador (relativo à pasta de dados que ele monta) */
+  separadorPrefix?: string
 }) {
   const songPath = (id: string) => join(dir, `${id}.json`)
   const audioDir = (id: string) => join(dir, "audio", id)
@@ -248,12 +251,12 @@ export function createRepertorioHandler({
       res = await fetch(`${separadorUrl}/separar`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, input: `repertorio/audio/${id}/original.${audio.ext}` }),
+        body: JSON.stringify({ id, input: `${separadorPrefix}/audio/${id}/original.${audio.ext}` }),
         signal: AbortSignal.timeout(5000),
       })
     } catch {
       throw Object.assign(
-        new Error("O separador de faixas está desligado. No computador: pnpm separador. No VPS: docker compose up -d separador."),
+        new Error("O separador de faixas está desligado. No servidor: docker compose up -d separador."),
         { status: 503 },
       )
     }

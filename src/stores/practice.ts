@@ -1,9 +1,11 @@
 /**
- * Histórico de prática, salvo no localStorage: tempo tocado por dia, última
+ * Histórico de prática, salvo na conta: tempo tocado por dia, última
  * progressão aberta e exercícios marcados como dominados.
  */
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
+
+import { accountStorage } from "@/lib/account-storage"
 
 type PracticeState = {
   lastProgressionId: string | null
@@ -107,6 +109,7 @@ export const usePractice = create<PracticeState>()(
     }),
     {
       name: "guitarra:pratica",
+      storage: accountStorage,
       // v2 adicionou o Treino do dia e o jogo das notas (os padrões entram na mesclagem)
       version: 2,
       migrate: (persisted) => persisted as PracticeState,

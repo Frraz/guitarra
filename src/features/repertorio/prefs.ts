@@ -1,10 +1,12 @@
 /**
- * Preferências do repertório, no localStorage: as gerais (como ver a tab, o
+ * Preferências do repertório, salvas na conta: as gerais (como ver a tab, o
  * timbre) e as de cada música (velocidade, tom, mixer), que voltam do jeito
  * que ficaram na última prática.
  */
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
+
+import { accountStorage } from "@/lib/account-storage"
 
 import type { StemId } from "./model"
 
@@ -64,7 +66,7 @@ export const useRepPrefs = create<State>()(
       set: (patch) => set(patch),
       setSong: (id, patch) => set((s) => ({ songs: { ...s.songs, [id]: { ...s.songs[id], ...patch } } })),
     }),
-    { name: "guitarra-repertorio", version: 1 }
+    { name: "guitarra-repertorio", version: 1, storage: accountStorage }
   )
 )
 

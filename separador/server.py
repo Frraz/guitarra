@@ -6,11 +6,13 @@ guitarra, baixo, bateria, voz, piano e outros. Um trabalho por vez (o Demucs
 usa vários GB de RAM); os demais esperam na fila.
 
   GET  /saude    -> {"ok": true, "fila": n}
-  POST /separar  {"id": "<id>", "input": "repertorio/audio/<id>/original.<ext>"}
+  POST /separar  {"id": "<música>", "input": "usuarios/<conta>/repertorio/audio/<música>/original.<ext>"}
 
-O andamento fica em /data/repertorio/audio/<id>/separacao.json
+O andamento fica em .../audio/<música>/separacao.json
 ({state: queued|running|done|error, progress 0..1, error?}) e as faixas em
-/data/repertorio/audio/<id>/faixas/<stem>.mp3. O app lê esses arquivos direto.
+.../audio/<música>/faixas/<stem>.mp3, ao lado da gravação. O app lê esses
+arquivos direto: a pasta de dados é a mesma, montada nos dois containers.
+Cada trabalho é identificado pela pasta da música, relativa à de dados.
 """
 
 import json
@@ -25,13 +27,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 DATA = Path(os.environ.get("DADOS_DIR", "/data")).resolve()
-AUDIO = DATA / "repertorio" / "audio"
 MODEL = os.environ.get("DEMUCS_MODEL", "htdemucs_6s")
 SEGMENT = os.environ.get("DEMUCS_SEGMENT", "7")
 BITRATE = os.environ.get("DEMUCS_MP3_KBPS", "192")
 STEMS = ("guitar", "bass", "drums", "vocals", "piano", "other")
-ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
-EXTS = ("mp3", "wav", "ogg", "m4a", "flac", "aac", "webm")
+EXTS = ("mp3", "wav", "ogg", "m4a", "flac", "aac", "webm", "opus")
+# só gravações de músicas das contas
+INPUT_RE = re.compile(
+    r"^usuarios/[a-f0-9]{12}/repertorio/audio/[a-z0-9][a-z0-9-]{0,63}/original\.(?:" + "|".join(EXTS) + r")$"
+)
 
 jobs: "queue.Queue[tuple[str, Path]]" = queue.Queue()
 pending: set[str] = set()
@@ -42,8 +46,8 @@ def log(*args: object) -> None:
     print("[separador]", *args, file=sys.stderr, flush=True)
 
 
-def write_status(song_id: str, state: str, progress: float = 0.0, error: str | None = None) -> None:
-    folder = AUDIO / song_id
+def write_status(key: str, state: str, progress: float = 0.0, error: str | None = None) -> None:
+    folder = DATA / key
     if not folder.is_dir():
         return  # música (ou gravação) apagada no meio do caminho
     body = {"state": state, "progress": round(progress, 3)}
@@ -54,12 +58,12 @@ def write_status(song_id: str, state: str, progress: float = 0.0, error: str | N
     tmp.replace(folder / "separacao.json")
 
 
-def separate(song_id: str, source: Path) -> None:
-    folder = AUDIO / song_id
+def separate(key: str, source: Path) -> None:
+    folder = DATA / key
     work = folder / ".separando"
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
-    write_status(song_id, "running", 0.0)
+    write_status(key, "running", 0.0)
     cmd = [
         sys.executable, "-m", "demucs",
         "-n", MODEL,
@@ -70,7 +74,7 @@ def separate(song_id: str, source: Path) -> None:
         "--filename", "{stem}.{ext}",
         str(source),
     ]
-    log("separando", song_id)
+    log("separando", key)
     proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     assert proc.stderr is not None
     tail: list[str] = []
@@ -93,13 +97,13 @@ def separate(song_id: str, source: Path) -> None:
                 progress = min(0.99, int(match.group(1)) / 100)
                 if progress - last >= 0.02:
                     last = progress
-                    write_status(song_id, "running", progress)
+                    write_status(key, "running", progress)
             else:
                 tail = (tail + [line])[-8:]
     code = proc.wait()
     if code != 0:
         shutil.rmtree(work, ignore_errors=True)
-        log("falhou", song_id, *tail)
+        log("falhou", key, *tail)
         hint = "memória insuficiente" if code in (-9, 137) else (tail[-1] if tail else f"código {code}")
         raise RuntimeError(f"O Demucs parou ({hint}).")
     produced = work / MODEL
@@ -113,32 +117,30 @@ def separate(song_id: str, source: Path) -> None:
         if f.exists():
             f.replace(out / f"{stem}.mp3")
     shutil.rmtree(work, ignore_errors=True)
-    write_status(song_id, "done", 1.0)
-    log("pronto", song_id)
+    write_status(key, "done", 1.0)
+    log("pronto", key)
 
 
 def worker() -> None:
     while True:
-        song_id, source = jobs.get()
+        key, source = jobs.get()
         try:
             if source.exists():
-                separate(song_id, source)
+                separate(key, source)
         except Exception as exc:  # noqa: BLE001 — o erro vai para a tela do app
-            write_status(song_id, "error", 0.0, str(exc)[:300])
+            write_status(key, "error", 0.0, str(exc)[:300])
         finally:
             with lock:
-                pending.discard(song_id)
+                pending.discard(key)
             jobs.task_done()
 
 
 def recover() -> None:
     """Trabalhos que estavam na fila quando o container parou viram erro (pode pedir de novo)."""
-    if not AUDIO.is_dir():
-        return
-    for status in AUDIO.glob("*/separacao.json"):
+    for status in DATA.glob("usuarios/*/repertorio/audio/*/separacao.json"):
         try:
             if json.loads(status.read_text()).get("state") in ("queued", "running"):
-                write_status(status.parent.name, "error", 0.0, "O separador foi reiniciado. Peça de novo.")
+                write_status(str(status.parent.relative_to(DATA)), "error", 0.0, "O separador foi reiniciado. Peça de novo.")
                 shutil.rmtree(status.parent / ".separando", ignore_errors=True)
         except (OSError, ValueError):
             pass
@@ -168,22 +170,21 @@ class Handler(BaseHTTPRequestHandler):
             if length > 4096:
                 raise ValueError
             body = json.loads(self.rfile.read(length))
-            song_id = str(body["id"])
             rel = str(body["input"])
         except (ValueError, KeyError, TypeError):
             return self.send(400, {"erro": "Pedido inválido."})
-        if not ID_RE.match(song_id):
-            return self.send(400, {"erro": "Música inválida."})
+        if not INPUT_RE.match(rel):
+            return self.send(400, {"erro": "Caminho de gravação inválido."})
         source = (DATA / rel).resolve()
-        expected = {AUDIO / song_id / f"original.{ext}" for ext in EXTS}
-        if source not in expected or not source.is_file():
+        if not source.is_relative_to(DATA) or not source.is_file():
             return self.send(404, {"erro": "Gravação não encontrada."})
+        key = str(source.parent.relative_to(DATA))
         with lock:
-            if song_id in pending:
+            if key in pending:
                 return self.send(202, {"state": "queued"})
-            pending.add(song_id)
-        write_status(song_id, "queued", 0.0)
-        jobs.put((song_id, source))
+            pending.add(key)
+        write_status(key, "queued", 0.0)
+        jobs.put((key, source))
         self.send(202, {"state": "queued"})
 
     def log_message(self, fmt: str, *args: object) -> None:

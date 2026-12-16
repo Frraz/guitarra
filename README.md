@@ -1,6 +1,8 @@
 # Guitarra
 
-App pessoal para praticar guitarra, rodando só na sua máquina:
+App para praticar guitarra, publicado no VPS com contas: cada pessoa entra com o próprio usuário (ou e-mail) e senha e tem as próprias músicas, gravações, preferências e progresso.
+
+- **Contas**: tela de entrar, cadastro com código de convite, "Esqueci a senha" por e-mail e **Minha conta** (mudar usuário, e-mail e senha). Detalhes em [Contas](#contas).
 
 - **Início**: a tela de abertura.
   - **Treino do dia**: uma rotina de 15, 30 ou 60 minutos (você escolhe), com o próximo exercício pendente de cada área: aquecimento e técnica, mão direita, escalas, improviso ou campo harmônico (um dia cada) e notas do braço. Marque cada bloco quando terminar.
@@ -104,6 +106,8 @@ Cada trilha de progressões é um arquivo em `src/features/progressions/trilhas/
 Os exercícios de solo ficam em `src/features/solo/` (`tecnica.ts` e `escalas.ts`). Eles são gerados a partir dos desenhos das escalas (`fretboard.ts`) e das sequências (`generators.ts`). As escalas e os graus estão em `src/lib/music/`. Os testes conferem que toda nota gerada pertence à escala e cabe no braço em qualquer tom.
 
 ## Como usar
+
+O jeito principal é o endereço do VPS (veja [Publicar no VPS](#publicar-no-vps-docker)). O app também roda no computador, com os mesmos logins numa pasta `dados/` própria (o código de convite local é `guitarra`, ou o que estiver em `CONVITE`).
 
 Na Área de trabalho há dois ícones:
 
@@ -225,8 +229,18 @@ No **editor de tablatura**:
 
 O separador roda num container Docker à parte e usa o modelo `htdemucs_6s`, só no processador. Uma música de 4 minutos leva alguns minutos e usa uns 4 GB de RAM enquanto separa. As faixas ficam salvas: a separação é feita uma vez por gravação.
 
-- **No computador**: `pnpm separador` liga (a primeira vez monta a imagem, uns 2 GB, e demora alguns minutos) e `pnpm separador:parar` desliga.
+- **Desenvolvendo no computador**: `pnpm separador` liga (a primeira vez monta a imagem, uns 2 GB, e demora alguns minutos) e `pnpm separador:parar` desliga.
 - **No VPS**: sobe junto com o app no `docker compose up -d --build` (veja abaixo).
+
+## Contas
+
+- **Entrar**: com o usuário ou com o e-mail, e a senha (pelo menos 4 caracteres; pode ser simples, como 12345). Depois de 10 erros seguidos, espere 15 minutos.
+- **Criar conta**: na tela de entrar, com o código de convite. A **primeira conta** criada vira a do administrador e herda os dados que já existiam no servidor.
+- **Minha conta** (no pé do menu; no celular, no Início): mude o usuário, o e-mail (pede a senha atual) e a senha. Trocar a senha tira os outros aparelhos da conta.
+- **Esqueci a senha**: manda um link por e-mail que vale 1 hora. Precisa do e-mail configurado no `.env` (veja abaixo); sem ele, o administrador define uma senha nova no painel.
+- **Administração** (só para o administrador): trocar ou fechar o código de convite, criar contas, mudar usuário ou e-mail, definir senha nova, desativar (a pessoa sai na hora e os dados ficam guardados), tornar administrador e apagar a conta com tudo dela.
+
+As preferências e o progresso (BPM de cada exercício, minutos tocados, treino do dia, ajustes do repertório) são salvos na conta, então valem em qualquer aparelho.
 
 ## Dicas para o afinador
 
@@ -248,15 +262,26 @@ Se a pedaleira não aparecer na lista:
 
 ## Publicar no VPS (Docker)
 
-Na web, o app roda num container. O Nginx do servidor cuida do HTTPS e pede usuário e senha. O HTTPS é obrigatório: sem ele, o navegador bloqueia o microfone do afinador. "Minhas progressões" e o Repertório (músicas, gravações e faixas) ficam num volume do Docker, fora do repositório, então o `git pull` não mexe nelas. O histórico e as preferências ficam no navegador, separados do app local.
+Na web, o app roda num container e o login é dele mesmo (contas). O Nginx do servidor cuida do HTTPS, que é obrigatório: sem ele, o navegador bloqueia o microfone do afinador. As contas e tudo de cada uma (músicas, gravações, faixas, progressões, preferências e progresso) ficam num volume do Docker, fora do repositório, então o `git pull` não mexe nelas.
+
+A configuração fica num arquivo `.env` ao lado do `docker-compose.yml` (modelo em [.env.exemplo](.env.exemplo)). Ele não vai para o git.
+
+| Variável | Para quê |
+|---|---|
+| `CONVITE` | Código para criar conta. Depois da primeira conta, dá para trocar ou fechar no painel. |
+| `APP_URL` | Endereço público (`https://guitarra.seu-dominio`), usado no link do e-mail. |
+| `SMTP_USUARIO`, `SMTP_SENHA` | Liga o "Esqueci a senha". No Gmail: o endereço e uma senha de app (Conta Google → Segurança → Verificação em duas etapas → Senhas de app). |
+| `GUITARRA_PORTA` | Porta local do container (padrão 5199). |
+| `SEPARADOR_MEMORIA` | Memória máxima do separador (padrão 5g). |
 
 ### Primeira vez
 
 1. **DNS**: no Cloudflare, crie um registro `A` com nome `guitarra` apontando para o IP do VPS. Deixe a nuvem cinza (DNS only) até o certificado sair.
 2. **Código**: `git clone https://github.com/Frraz/guitarra.git && cd guitarra`. Se o repositório for privado, use uma deploy key do GitHub.
-3. **Container**: `docker compose up -d --build`. Ele escuta só em `127.0.0.1:5199`. Se a porta estiver ocupada, crie um `.env` com `GUITARRA_PORTA=outra` e ajuste o Nginx.
-4. **Senha**: `sudo apt install apache2-utils && sudo htpasswd -cB /etc/nginx/.htpasswd-guitarra seu@email.com`. O usuário pode ser o e-mail ou um nome, e a senha pode ser curta, como 4 números.
+3. **Configuração**: `cp .env.exemplo .env` e preencha pelo menos o `CONVITE` e o `APP_URL`.
+4. **Container**: `docker compose up -d --build`. Ele escuta só em `127.0.0.1:5199`. Se a porta estiver ocupada, mude `GUITARRA_PORTA` no `.env` e ajuste o Nginx.
 5. **Nginx**: siga os passos no topo de [deploy/nginx-guitarra.conf](deploy/nginx-guitarra.conf). Você copia o arquivo, roda `nginx -t`, recarrega e depois roda `certbot --nginx`.
+6. **Primeira conta**: abra o endereço, crie a conta com o código do `CONVITE`. Ela é a do administrador.
 
 ### Separador de faixas no VPS
 
@@ -296,8 +321,11 @@ src/
   features/repertorio/     modelo da tab, folha (view/), editor, player e áudio, importadores
   server/repertorio-api.ts API das músicas, gravações e faixas (dados/repertorio/)
   separador/               serviço de separação de faixas (Python + Demucs, Docker)
-  server/dados-api.ts      API que grava "Minhas progressões" (usada local e no VPS)
-  server/dados-plugin.ts   liga essa API ao Vite (app local, dados/minhas-progressoes.json)
+  features/conta/          tela de entrar, Minha conta e Administração
+  server/contas.ts         contas, sessões, convite, "Esqueci a senha" e painel do administrador
+  server/email.ts          envio de e-mail por SMTP (Gmail), sem dependências
+  server/dados-api.ts      API que grava "Minhas progressões" de cada conta
+  server/dados-plugin.ts   liga a mesma API ao Vite (desenvolvimento; GUITARRA_DADOS troca a pasta)
   server/app.ts, prod.ts   servidor de produção (Docker)
   components/chord/        diagrama de acorde (SVG no estilo do PDF)
   components/layout/       menu, Page, Panel e peças de layout comuns

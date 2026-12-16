@@ -3,6 +3,7 @@ import { Link } from "react-router"
 import {
   BookOpenIcon,
   CheckIcon,
+  CircleUserRoundIcon,
   FlameIcon,
   GaugeIcon,
   MetronomeIcon,
@@ -160,6 +161,13 @@ export function HomePage() {
               <Link to="/acordes">
                 <BookOpenIcon data-icon="inline-start" />
                 Acordes
+              </Link>
+            </Button>
+            {/* no celular, o menu de baixo não tem a conta */}
+            <Button variant="outline" asChild className="md:hidden">
+              <Link to="/conta">
+                <CircleUserRoundIcon data-icon="inline-start" />
+                Minha conta
               </Link>
             </Button>
           </nav>

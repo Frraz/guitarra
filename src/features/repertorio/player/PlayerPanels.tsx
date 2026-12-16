@@ -702,7 +702,7 @@ function StemsBlock({
       {status?.state === "error" && <ErrorLine>{status.error ?? "A separação falhou."}</ErrorLine>}
       {status?.online === false && !active && (
         <p className="text-xs leading-relaxed text-muted-foreground">
-          O separador está desligado. No computador: <code className="text-foreground">pnpm separador</code>. No VPS:{" "}
+          O separador de faixas está desligado no servidor. Quem administra liga com{" "}
           <code className="text-foreground">docker compose up -d separador</code>.
         </p>
       )}

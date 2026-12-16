@@ -5,6 +5,7 @@ import {
   ListMusicIcon,
   MetronomeIcon,
   MusicIcon,
+  ShieldIcon,
   SquareIcon,
   ZapIcon,
   type LucideIcon,
@@ -35,7 +36,10 @@ import {
   useTransport,
   type TransportOwner,
 } from "@/features/metronome/transport"
+import { useConta } from "@/features/conta/api"
 import { useSettings } from "@/stores/settings"
+
+import { PickMark } from "./PickMark"
 
 export { PageHeader } from "./Page"
 
@@ -82,25 +86,6 @@ const OWNER_LABEL: Record<TransportOwner, string> = {
   progression: "Progressão",
   solo: "Solo",
   repertorio: "Repertório",
-}
-
-/** Palheta de guitarra — a marca do app. */
-function PickMark({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 32 36" aria-hidden className={className}>
-      <path
-        d="M16 35c-2.6 0-13.8-14.6-14.9-22C.3 7.4 6.6 1 16 1s15.7 6.4 14.9 12C29.8 20.4 18.6 35 16 35Z"
-        fill="var(--primary)"
-      />
-      <path
-        d="M16 31c-1.6 0-9.9-11.5-10.7-17.4C4.7 9.3 9.4 5 16 5"
-        fill="none"
-        stroke="rgb(255 255 255 / 0.35)"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-      />
-    </svg>
-  )
 }
 
 /** Luz-piloto: acende no tempo quando aquela seção está tocando. */
@@ -205,10 +190,73 @@ function SideNav() {
         ))}
       </nav>
 
-      <div className="mt-auto">
+      <div className="mt-auto flex flex-col gap-4">
         <NowPlaying />
+        <AccountLink />
       </div>
     </aside>
+  )
+}
+
+/** Rodapé do menu: a conta aberta (e o painel, para o administrador). */
+function AccountLink() {
+  const conta = useConta((s) => s.conta)
+  const isActive = useMatch({ path: "/conta" }) !== null
+  const adminActive = useMatch({ path: "/admin" }) !== null
+  if (!conta) return null
+  return (
+    <div className="flex flex-col gap-1 border-t border-border/60 pt-4">
+      {conta.admin && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Link
+              to="/admin"
+              aria-label="Administração"
+              aria-current={adminActive ? "page" : undefined}
+              className={cn(
+                "flex h-10 items-center justify-center gap-3 rounded-lg text-sm font-medium text-muted-foreground transition-colors duration-150 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 lg:justify-start lg:px-3",
+                adminActive && "bg-surface-3 text-foreground"
+              )}
+            >
+              <ShieldIcon className={cn("size-[1.1rem] shrink-0", adminActive && "text-primary")} aria-hidden />
+              <span aria-hidden className="hidden lg:inline">
+                Administração
+              </span>
+            </Link>
+          </TooltipTrigger>
+          <TooltipContent side="right" className="lg:hidden">
+            Administração
+          </TooltipContent>
+        </Tooltip>
+      )}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Link
+            to="/conta"
+            aria-label={`Minha conta (${conta.usuario})`}
+            aria-current={isActive ? "page" : undefined}
+            className={cn(
+              "flex items-center justify-center gap-3 rounded-lg p-1.5 outline-none transition-colors duration-150 hover:bg-surface-2 focus-visible:ring-3 focus-visible:ring-ring/50 lg:justify-start lg:px-2",
+              isActive && "bg-surface-3"
+            )}
+          >
+            <span
+              aria-hidden
+              className="flex size-9 shrink-0 items-center justify-center rounded-full border border-primary/45 bg-primary/12 font-display text-lg font-bold text-primary uppercase"
+            >
+              {conta.usuario[0]}
+            </span>
+            <span aria-hidden className="hidden min-w-0 lg:block">
+              <span className="block truncate text-sm font-semibold">{conta.usuario}</span>
+              <span className="block truncate text-xs text-muted-foreground">{conta.email}</span>
+            </span>
+          </Link>
+        </TooltipTrigger>
+        <TooltipContent side="right" className="lg:hidden">
+          Minha conta
+        </TooltipContent>
+      </Tooltip>
+    </div>
   )
 }
 

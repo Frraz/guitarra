@@ -1,9 +1,10 @@
 /**
  * Servidor de produção (usado no Docker): entrega o app já compilado (dist/)
- * e a API de "Minhas progressões". Sem dependências, só node:http.
+ * e a API. Sem dependências, só node:http.
  *
- * - /api/progressoes → server/dados-api.ts
- * - /api/repertorio  → server/repertorio-api.ts
+ * - /api/conta, /api/admin → server/contas.ts (login, cadastro, painel)
+ * - /api/progressoes → server/dados-api.ts    } da conta que está
+ * - /api/repertorio  → server/repertorio-api.ts } na sessão
  * - /healthz         → 200 "ok" (healthcheck do Docker)
  * - arquivos de dist/; /assets/* com cache longo (o nome muda a cada build)
  * - rotas do app (/solo, /progressoes/…) → index.html, quem resolve é o React Router
@@ -11,9 +12,11 @@
 import { createReadStream } from "node:fs"
 import { stat } from "node:fs/promises"
 import type { IncomingMessage, RequestListener, ServerResponse } from "node:http"
-import { extname, join, resolve, sep } from "node:path"
+import { extname, join, relative, resolve, sep } from "node:path"
 
-import { createDadosHandler, sameHost } from "./dados-api.ts"
+import { createContas } from "./contas.ts"
+import { createDadosHandler, sameHost, sendJson, type OriginCheck } from "./dados-api.ts"
+import type { SmtpConfig } from "./email.ts"
 import { createRepertorioHandler } from "./repertorio-api.ts"
 
 const MIME: Record<string, string> = {
@@ -44,20 +47,65 @@ async function fileAt(path: string) {
   }
 }
 
-export function createApp({
-  distDir,
-  dadosFile,
-  repertorioDir,
-  separadorUrl,
-}: {
-  distDir: string
-  dadosFile: string
-  repertorioDir: string
+export type ApiOptions = {
+  /** pasta de dados: contas.json, segredo e usuarios/<id>/ */
+  dadosDir: string
   separadorUrl?: string
-}): RequestListener {
+  /** código de convite inicial (CONVITE) */
+  convite?: string
+  smtp?: SmtpConfig
+  /** endereço público, para o link do "Esqueci a senha" (APP_URL) */
+  appUrl?: string
+  isAllowedOrigin?: OriginCheck
+}
+
+type Next = () => void
+
+/**
+ * Toda a API: contas e, para quem está na sessão, as progressões e o
+ * repertório da própria conta. Usada pelo servidor de produção e pelo Vite.
+ */
+export function createApiHandler({ dadosDir, separadorUrl, convite, smtp, appUrl, isAllowedOrigin = sameHost }: ApiOptions) {
+  const dados = resolve(dadosDir)
+  const contas = createContas({ dir: dados, isAllowedOrigin, conviteEnv: convite, smtp, appUrl })
+  const porConta = new Map<string, { progressoes: ReturnType<typeof createDadosHandler>; repertorio: ReturnType<typeof createRepertorioHandler> }>()
+
+  function handlersDe(id: string) {
+    let h = porConta.get(id)
+    if (!h) {
+      const pasta = contas.userDir(id)
+      h = {
+        progressoes: createDadosHandler({ file: join(pasta, "minhas-progressoes.json"), isAllowedOrigin }),
+        repertorio: createRepertorioHandler({
+          dir: join(pasta, "repertorio"),
+          isAllowedOrigin,
+          separadorUrl,
+          // o separador monta a mesma pasta de dados: o caminho vai relativo a ela
+          separadorPrefix: relative(dados, join(pasta, "repertorio")).split(sep).join("/"),
+        }),
+      }
+      porConta.set(id, h)
+    }
+    return h
+  }
+
+  return async (req: IncomingMessage, res: ServerResponse, next: Next) => {
+    const path = (req.url ?? "/").split("?")[0]
+    if (path.startsWith("/api/conta/") || path.startsWith("/api/admin/")) return contas.handler(req, res, next)
+    if (path === "/api/progressoes" || path.startsWith("/api/repertorio")) {
+      const eu = await contas.userFrom(req)
+      if (!eu) return sendJson(res, 401, { erro: "Entre na sua conta para continuar." })
+      const h = handlersDe(eu.id)
+      return h.progressoes(req, res, () => void h.repertorio(req, res, next))
+    }
+    if (path.startsWith("/api/")) return sendJson(res, 404, { erro: "Endereço não encontrado." })
+    return next()
+  }
+}
+
+export function createApp({ distDir, ...api }: ApiOptions & { distDir: string }): RequestListener {
   const root = resolve(distDir)
-  const api = createDadosHandler({ file: dadosFile, isAllowedOrigin: sameHost })
-  const repertorio = createRepertorioHandler({ dir: repertorioDir, isAllowedOrigin: sameHost, separadorUrl })
+  const apiHandler = createApiHandler(api)
 
   async function serveStatic(req: IncomingMessage, res: ServerResponse) {
     if (req.method !== "GET" && req.method !== "HEAD") {
@@ -104,13 +152,14 @@ export function createApp({
 
     if (req.url === "/healthz") return sendText(res, 200, "ok")
 
-    api(req, res, () => {
-      repertorio(req, res, () => {
-        serveStatic(req, res).catch(() => {
-          if (!res.headersSent) sendText(res, 500, "Erro interno.")
-          else res.destroy()
-        })
-      }).catch(() => res.destroy())
-    }).catch(() => res.destroy())
+    apiHandler(req, res, () => {
+      serveStatic(req, res).catch(() => {
+        if (!res.headersSent) sendText(res, 500, "Erro interno.")
+        else res.destroy()
+      })
+    }).catch(() => {
+      if (!res.headersSent) sendJson(res, 500, { erro: "Erro interno." })
+      else res.destroy()
+    })
   }
 }

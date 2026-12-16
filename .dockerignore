@@ -8,3 +8,4 @@ deploy
 *.pdf
 *.log
 separador
+.env

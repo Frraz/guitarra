@@ -1,5 +1,5 @@
 # Guitarra no VPS. O Nginx do host recebe o HTTPS e repassa para 127.0.0.1:GUITARRA_PORTA.
-# Para trocar a porta, crie um .env ao lado com GUITARRA_PORTA=xxxx.
+# Configuração no .env ao lado (veja .env.exemplo): CONVITE, APP_URL, SMTP_*, GUITARRA_PORTA.
 services:
   guitarra:
     build: .
@@ -7,12 +7,19 @@ services:
     container_name: guitarra
     restart: unless-stopped
     ports:
-      # só no localhost do servidor: da internet, o acesso passa pelo Nginx (com senha)
+      # só no localhost do servidor: da internet, o acesso passa pelo Nginx (HTTPS)
       - "127.0.0.1:${GUITARRA_PORTA:-5199}:3000"
     environment:
       SEPARADOR_URL: http://separador:8000
+      # código para criar conta (a primeira conta criada vira a do administrador)
+      CONVITE: ${CONVITE:-}
+      # endereço público, usado no link do e-mail de senha nova
+      APP_URL: ${APP_URL:-}
+      # "Esqueci a senha" por e-mail (Gmail: o e-mail e uma senha de app); vazio = desligado
+      SMTP_USUARIO: ${SMTP_USUARIO:-}
+      SMTP_SENHA: ${SMTP_SENHA:-}
     volumes:
-      # progressões e repertório ficam aqui, fora do repositório: sobrevivem a pull e rebuild
+      # contas e tudo de cada conta ficam aqui, fora do repositório: sobrevivem a pull e rebuild
       - guitarra-dados:/data
 
   # Separa a gravação de uma música em guitarra, baixo, bateria, voz, piano e outros
