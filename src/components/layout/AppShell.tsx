@@ -72,6 +72,7 @@ const OWNER_LABEL: Record<TransportOwner, string> = {
   metronome: "Metrônomo",
   progression: "Progressão",
   solo: "Solo",
+  repertorio: "Repertório",
 }
 
 /** Palheta de guitarra — a marca do app. */

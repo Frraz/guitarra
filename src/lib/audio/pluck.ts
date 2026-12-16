@@ -140,7 +140,7 @@ type Voice = { source: AudioBufferSourceNode; gain: GainNode }
 /** Notas ainda soando por grupo — uma nova palhetada abafa a anterior, como na guitarra real. */
 const voices = new Map<string, Voice[]>()
 
-function choke(group: string, at: number) {
+export function choke(group: string, at: number) {
   for (const v of voices.get(group) ?? []) {
     v.gain.gain.setTargetAtTime(0, at, 0.012)
     try {

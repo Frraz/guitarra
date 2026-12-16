@@ -85,7 +85,7 @@ export function isGapBar(bar: number, gapBars: number): boolean {
   return Math.floor(bar / gapBars) % 2 === 1
 }
 
-type ClickLevel = "forte" | "medio" | "normal" | "sub"
+export type ClickLevel = "forte" | "medio" | "normal" | "sub"
 
 const CLICK_VOLUME: Record<ClickLevel, number> = {
   forte: 1,
@@ -104,6 +104,88 @@ const WOOD_FREQ: Record<ClickLevel, number> = {
   medio: 1050,
   normal: 900,
   sub: 720,
+}
+
+let noiseBuffer: AudioBuffer | null = null
+
+function clickNoise(ctx: AudioContext) {
+  if (!noiseBuffer || noiseBuffer.sampleRate !== ctx.sampleRate) {
+    const length = Math.floor(ctx.sampleRate * 0.05)
+    noiseBuffer = ctx.createBuffer(1, length, ctx.sampleRate)
+    const data = noiseBuffer.getChannelData(0)
+    for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1
+  }
+  return noiseBuffer
+}
+
+/** Agenda um clique ("madeira" ou "bip") no instante `time`. Usado também pelo player do repertório. */
+export function scheduleClick(
+  ctx: AudioContext,
+  out: AudioNode,
+  time: number,
+  level: ClickLevel,
+  sound: ClickSound
+) {
+  const volume = CLICK_VOLUME[level]
+  const env = ctx.createGain()
+  env.connect(out)
+
+  if (sound === "bip") {
+    const osc = ctx.createOscillator()
+    osc.type = "sine"
+    osc.frequency.value = BIP_FREQ[level]
+    env.gain.setValueAtTime(0, time)
+    env.gain.linearRampToValueAtTime(volume, time + 0.001)
+    env.gain.exponentialRampToValueAtTime(0.0001, time + 0.055)
+    osc.connect(env)
+    osc.start(time)
+    osc.stop(time + 0.07)
+    return
+  }
+
+  // "madeira": tom triangular com queda de altura + estalo de ruído filtrado
+  const f = WOOD_FREQ[level]
+  const osc = ctx.createOscillator()
+  osc.type = "triangle"
+  osc.frequency.setValueAtTime(f * 1.45, time)
+  osc.frequency.exponentialRampToValueAtTime(f, time + 0.012)
+  env.gain.setValueAtTime(0, time)
+  env.gain.linearRampToValueAtTime(volume, time + 0.0015)
+  env.gain.exponentialRampToValueAtTime(0.0001, time + 0.075)
+  osc.connect(env)
+  osc.start(time)
+  osc.stop(time + 0.09)
+
+  // parcial inarmônico de bloco de madeira: dá o "toc" definido
+  const knock = ctx.createOscillator()
+  knock.type = "sine"
+  knock.frequency.value = f * 2.41
+  const knockEnv = ctx.createGain()
+  knockEnv.gain.setValueAtTime(0, time)
+  knockEnv.gain.linearRampToValueAtTime(
+    volume * (level === "forte" ? 0.42 : 0.3),
+    time + 0.001
+  )
+  knockEnv.gain.exponentialRampToValueAtTime(
+    0.0001,
+    time + (level === "forte" ? 0.04 : 0.028)
+  )
+  knock.connect(knockEnv).connect(out)
+  knock.start(time)
+  knock.stop(time + 0.05)
+
+  const noise = ctx.createBufferSource()
+  noise.buffer = clickNoise(ctx)
+  const band = ctx.createBiquadFilter()
+  band.type = "bandpass"
+  band.frequency.value = 2600
+  band.Q.value = 1.4
+  const noiseEnv = ctx.createGain()
+  noiseEnv.gain.setValueAtTime(volume * 0.55, time)
+  noiseEnv.gain.exponentialRampToValueAtTime(0.0001, time + 0.018)
+  noise.connect(band).connect(noiseEnv).connect(out)
+  noise.start(time)
+  noise.stop(time + 0.03)
 }
 
 class MetronomeEngine {
@@ -131,7 +213,6 @@ class MetronomeEngine {
   private sub = 0
   private queue: TickEvent[] = []
   private output: GainNode | null = null
-  private noise: AudioBuffer | null = null
 
   private tickListeners = new Set<Listener<TickEvent>>()
   private scheduleListeners = new Set<Listener<TickEvent>>()
@@ -240,12 +321,6 @@ class MetronomeEngine {
       this.output.connect(getMasterOutput())
     }
     this.output.gain.value = this.config.volume
-    if (!this.noise) {
-      const length = Math.floor(ctx.sampleRate * 0.05)
-      this.noise = ctx.createBuffer(1, length, ctx.sampleRate)
-      const data = this.noise.getChannelData(0)
-      for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1
-    }
   }
 
   private scheduler() {
@@ -321,67 +396,7 @@ class MetronomeEngine {
   }
 
   private playClick(ctx: AudioContext, time: number, level: ClickLevel) {
-    const out = this.output!
-    const volume = CLICK_VOLUME[level]
-    const env = ctx.createGain()
-    env.connect(out)
-
-    if (this.config.sound === "bip") {
-      const osc = ctx.createOscillator()
-      osc.type = "sine"
-      osc.frequency.value = BIP_FREQ[level]
-      env.gain.setValueAtTime(0, time)
-      env.gain.linearRampToValueAtTime(volume, time + 0.001)
-      env.gain.exponentialRampToValueAtTime(0.0001, time + 0.055)
-      osc.connect(env)
-      osc.start(time)
-      osc.stop(time + 0.07)
-      return
-    }
-
-    // "madeira": tom triangular com queda de altura + estalo de ruído filtrado
-    const f = WOOD_FREQ[level]
-    const osc = ctx.createOscillator()
-    osc.type = "triangle"
-    osc.frequency.setValueAtTime(f * 1.45, time)
-    osc.frequency.exponentialRampToValueAtTime(f, time + 0.012)
-    env.gain.setValueAtTime(0, time)
-    env.gain.linearRampToValueAtTime(volume, time + 0.0015)
-    env.gain.exponentialRampToValueAtTime(0.0001, time + 0.075)
-    osc.connect(env)
-    osc.start(time)
-    osc.stop(time + 0.09)
-
-    // parcial inarmônico de bloco de madeira: dá o "toc" definido
-    const knock = ctx.createOscillator()
-    knock.type = "sine"
-    knock.frequency.value = f * 2.41
-    const knockEnv = ctx.createGain()
-    knockEnv.gain.setValueAtTime(0, time)
-    knockEnv.gain.linearRampToValueAtTime(
-      volume * (level === "forte" ? 0.42 : 0.3),
-      time + 0.001
-    )
-    knockEnv.gain.exponentialRampToValueAtTime(
-      0.0001,
-      time + (level === "forte" ? 0.04 : 0.028)
-    )
-    knock.connect(knockEnv).connect(out)
-    knock.start(time)
-    knock.stop(time + 0.05)
-
-    const noise = ctx.createBufferSource()
-    noise.buffer = this.noise
-    const band = ctx.createBiquadFilter()
-    band.type = "bandpass"
-    band.frequency.value = 2600
-    band.Q.value = 1.4
-    const noiseEnv = ctx.createGain()
-    noiseEnv.gain.setValueAtTime(volume * 0.55, time)
-    noiseEnv.gain.exponentialRampToValueAtTime(0.0001, time + 0.018)
-    noise.connect(band).connect(noiseEnv).connect(out)
-    noise.start(time)
-    noise.stop(time + 0.03)
+    scheduleClick(ctx, this.output!, time, level, this.config.sound)
   }
 
   private dispatch = () => {

@@ -14,8 +14,11 @@ import {
   type TickEvent,
 } from "./engine"
 
-/** "progression" = player de progressões; "solo" = player de exercícios de solo */
-export type TransportOwner = "metronome" | "progression" | "solo"
+/**
+ * "progression" = player de progressões; "solo" = player de exercícios de solo;
+ * "repertorio" = player do repertório (motor próprio, ver registerExternalPlayer)
+ */
+export type TransportOwner = "metronome" | "progression" | "solo" | "repertorio"
 
 /** Exercício aberto num player: define BPM salvo, meta, compasso e subdivisão. */
 export type ProgressionContext = {
@@ -125,11 +128,14 @@ export function setProgressionContext(ctx: ProgressionContext | null) {
     metronome.configure(configFor("progression", useSettings.getState()))
 }
 
-metronome.onTick((tick) => useTransport.setState({ tick }))
+metronome.onTick((tick) => {
+  if (!externals.has(useTransport.getState().owner ?? "metronome")) useTransport.setState({ tick })
+})
 
 metronome.onRunningChange((playing) => {
   if (playing) useTransport.setState({ playing })
-  else useTransport.setState({ playing: false, owner: null, tick: null })
+  else if (!externals.has(useTransport.getState().owner ?? "metronome"))
+    useTransport.setState({ playing: false, owner: null, tick: null })
 })
 
 metronome.onBpmChange((bpm) => {
@@ -142,17 +148,56 @@ metronome.onBpmChange((bpm) => {
 
 useSettings.subscribe((s) => {
   const { playing, owner } = useTransport.getState()
-  if (playing && owner) metronome.configure(configFor(owner, s))
+  if (playing && owner && !externals.has(owner)) metronome.configure(configFor(owner, s))
 })
 
+/**
+ * Players com motor próprio (o repertório toca gravação + tab + clique no
+ * mesmo relógio). Eles avisam quando começam, cada tempo e quando param; o
+ * transporte garante que só uma coisa toca por vez.
+ */
+type ExternalPlayer = { stop: () => void }
+const externals = new Map<TransportOwner, ExternalPlayer>()
+
+export function registerExternalPlayer(owner: TransportOwner, player: ExternalPlayer) {
+  externals.set(owner, player)
+}
+
+function stopExternal() {
+  const { playing, owner } = useTransport.getState()
+  if (playing && owner) externals.get(owner)?.stop()
+}
+
+/** O player externo começou a tocar: para o que estiver tocando e assume o transporte. */
+export function externalStarted(owner: TransportOwner, ctx: ProgressionContext) {
+  const current = useTransport.getState().owner
+  if (current && current !== owner) {
+    if (externals.has(current)) stopExternal()
+    else metronome.stop()
+  }
+  useTransport.setState({ playing: true, owner, tick: null, progression: ctx })
+}
+
+export function externalTick(owner: TransportOwner, tick: TickEvent) {
+  if (useTransport.getState().owner === owner) useTransport.setState({ tick })
+}
+
+export function externalStopped(owner: TransportOwner) {
+  if (useTransport.getState().owner !== owner) return
+  useTransport.setState({ playing: false, owner: null, tick: null })
+}
+
 export async function startTransport(owner: TransportOwner) {
+  if (externals.has(useTransport.getState().owner ?? "metronome")) stopExternal()
   useTransport.setState({ owner, tick: null })
   await metronome.start(configFor(owner, useSettings.getState()))
 }
 
 export function stopTransport(owner?: TransportOwner) {
-  if (owner && useTransport.getState().owner !== owner) return
-  metronome.stop()
+  const current = useTransport.getState().owner
+  if (owner && current !== owner) return
+  if (current && externals.has(current)) stopExternal()
+  else metronome.stop()
 }
 
 export function toggleTransport(owner: TransportOwner) {
